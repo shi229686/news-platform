@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block title %}浏览历史 - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<section class="profile-section">
+    <div class="section-header">
+        <h2><i class="fas fa-history"></i> 浏览历史</h2>
+        {% if history_list %}
+        <form method="POST" style="display:inline;" onsubmit="return confirm('确定清空全部浏览记录？')">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="clear">
+            <button type="submit" class="btn btn-outline btn-sm">
+                <i class="fas fa-trash"></i> 清空全部
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    {% if messages %}
+    <div class="messages">
+        {% for message in messages %}
+        <div class="message message-{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if history_list %}
+    <div class="news-grid">
+        {% for item in history_list %}
+        <div class="news-card-wrapper">
+            <article class="news-card">
+                <a href="/news/{{ item.news.id }}/" class="news-card-link">
+                    <div class="news-card-image">
+                        {% if item.news.cover_image %}
+                        <img src="{{ item.news.cover_image }}" alt="{{ item.news.title }}" loading="lazy">
+                        {% else %}
+                        <div class="news-card-placeholder">
+                            <i class="fas fa-newspaper"></i>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="news-card-body">
+                        <h3 class="news-card-title">{{ item.news.title }}</h3>
+                        <div class="news-card-meta">
+                            <span><i class="far fa-clock"></i> {{ item.viewed_at|date:'Y-m-d H:i' }}</span>
+                            <span><i class="far fa-eye"></i> {{ item.news.view_count }}</span>
+                        </div>
+                    </div>
+                </a>
+            </article>
+            <form method="POST" class="history-delete-form" onsubmit="return confirm('确定删除这条记录？')">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="history_id" value="{{ item.id }}">
+                <button type="submit" class="btn btn-icon btn-danger" title="删除此记录">
+                    <i class="fas fa-times"></i>
+                </button>
+            </form>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="news-empty">
+        <i class="fas fa-inbox"></i>
+        <p>暂无浏览记录</p>
+        <p class="empty-hint">浏览资讯后会自动记录在这里</p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,23 @@
+# secrets
+.env
+.env.*
+*.swp
+*.swo
+.secret_key
+
+# python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# django
+staticfiles/
+media/
+logs/
+db.sqlite3
+
+# tooling
+.idea/
+.vscode/
+.DS_Store

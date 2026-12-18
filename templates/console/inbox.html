@@ -1,0 +1,28 @@
+{% extends 'console/base.html' %}
+{% load static %}
+{% block title %}待办{% endblock %}
+{% block crumb %}控制台 / <b>待办</b>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>待办</h1><div class="sub">一次处理一条，审完自动到下一条</div></div></div>
+<div class="tabs">
+  <a class="tab {% if tab == 'news' %}on{% endif %}" href="?tab=news">投稿 <span class="n">{{ counts.news }}</span></a>
+  <a class="tab {% if tab == 'comments' %}on{% endif %}" href="?tab=comments">评论 <span class="n">{{ counts.comments }}</span></a>
+  <a class="tab {% if tab == 'reports' %}on{% endif %}" href="?tab=reports">举报 <span class="n">{{ counts.reports }}</span></a>
+</div>
+{% if empty %}
+<div class="card empty"><svg class="icon"><use href="#i-check"></use></svg><div class="big">这一栏处理完了</div><div>去其他待办看看</div></div>
+{% else %}
+<div class="inbox">
+  <div class="queue card" id="queue"></div>
+  <div class="card pv" id="preview"></div>
+  <div class="ctx" id="ctx"></div>
+</div>
+<div id="modal-root"></div>
+<div id="m-detail-root"></div>
+{% endif %}
+{{ items|json_script:"inbox-data" }}
+{% endblock %}
+{% block extra_js %}
+<script>window.CONSOLE_TAB = "{{ tab }}";</script>
+<script src="{% static 'js/console_inbox.js' %}"></script>
+{% endblock %}

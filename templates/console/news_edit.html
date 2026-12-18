@@ -1,0 +1,69 @@
+{% extends 'console/base.html' %}
+{% load static %}
+{% load sanitize %}
+{% block title %}{% if news %}编辑资讯{% else %}新建资讯{% endif %}{% endblock %}
+{% block crumb %}控制台 / <b>{% if news %}编辑资讯{% else %}新建资讯{% endif %}</b>{% endblock %}
+{% block content %}
+<div id="editor-root" data-id="{% if news %}{{ news.pk }}{% endif %}" data-status="{{ initial.status }}" data-next="{{ next_url }}">
+  <div class="ed-head">
+    <a class="btn ghost sm" href="{{ next_url }}">← 返回</a>
+    <span class="autosave" id="autosave">{% if news %}已保存{% else %}未保存{% endif %}</span>
+    <span class="spacer"></span>
+    <button class="btn ghost" type="button" id="btnDraft">保存草稿</button>
+    <button class="btn primary" type="button" id="btnPublish">发布</button>
+  </div>
+  <div class="ed-grid">
+    <div class="card ed-main">
+      <input class="ed-title" id="edTitle" placeholder="填写标题" value="{{ initial.title }}">
+      <div class="field"><label class="flabel">封面图 URL</label><input class="input" id="coverImage" value="{{ initial.cover_image }}" placeholder="https://…"></div>
+      <div class="ed-toolbar" id="editorToolbar">
+        <button type="button" class="btn sm" onclick="execCmd('bold')"><b>B</b></button>
+        <button type="button" class="btn sm" onclick="execCmd('italic')"><i>I</i></button>
+        <button type="button" class="btn sm" onclick="execCmd('underline')"><u>U</u></button>
+        <button type="button" class="btn sm" onclick="execCmd('insertUnorderedList')">• 列表</button>
+        <button type="button" class="btn sm" onclick="execCmd('insertOrderedList')">1. 列表</button>
+        <button type="button" class="btn sm" onclick="insertHeading(2)">H2</button>
+        <button type="button" class="btn sm" onclick="insertHeading(3)">H3</button>
+        <button type="button" class="btn sm" onclick="insertLink()">链接</button>
+        <input type="file" id="imageUpload" accept="image/*" style="display:none" onchange="handleImageUpload(event)">
+        <button type="button" class="btn sm" onclick="document.getElementById('imageUpload').click()">图片</button>
+        <button type="button" class="btn sm" onclick="insertWebImage()">网络图片</button>
+        <button type="button" class="btn sm" onclick="insertVideo()">视频</button>
+        <button type="button" class="btn sm" onclick="insertTable()">表格</button>
+      </div>
+      <div class="ed-body" id="editor" contenteditable="true" data-placeholder="开始写正文…">{{ initial.content|sanitize }}</div>
+    </div>
+    <aside class="ed-side">
+      <div class="card">
+        <h4>分类</h4>
+        <div class="chips">{% for c in cats %}<label class="chip click"><input type="checkbox" class="ed-cat" value="{{ c.id }}" {% if c.id in cat_ids %}checked{% endif %}> {{ c.name }}</label>{% empty %}<span class="muted small">暂无分类</span>{% endfor %}</div>
+        <h4 style="margin-top:14px">标签</h4>
+        <div class="tags">{% for t in tags %}<label class="tag-chip"><input type="checkbox" class="ed-tag" value="{{ t.id }}" {% if t.id in tag_ids %}checked{% endif %}> {{ t.name }}</label>{% empty %}<span class="muted small">暂无标签</span>{% endfor %}</div>
+        <h4 style="margin-top:14px">合集</h4>
+        <div class="tags">{% for c in cols %}<label class="tag-chip"><input type="checkbox" class="ed-col" value="{{ c.id }}" {% if c.id in col_ids %}checked{% endif %}> {{ c.name }}</label>{% empty %}<span class="muted small">暂无合集</span>{% endfor %}</div>
+        <div class="field" style="margin-top:12px"><label class="flabel">视频地址</label><input class="input" id="videoUrl" value="{{ initial.video_url }}" placeholder="https://…"></div>
+      </div>
+      <div class="card"><h4>属性</h4>
+        <label class="sw"><input type="checkbox" id="isPinned" {% if initial.is_pinned %}checked{% endif %}> 置顶</label>
+        <label class="sw"><input type="checkbox" id="isHot" {% if initial.is_hot %}checked{% endif %}> 热门</label>
+      </div>
+      <div class="card"><h4>发布</h4>
+        <div class="field"><label class="flabel">状态</label>
+          <select class="input" id="edStatus">
+            <option value="approved" {% if initial.status == 'approved' %}selected{% endif %}>已通过</option>
+            <option value="pending" {% if initial.status == 'pending' %}selected{% endif %}>待审</option>
+            <option value="rejected" {% if initial.status == 'rejected' %}selected{% endif %}>已驳回</option>
+            <option value="offline" {% if initial.status == 'offline' %}selected{% endif %}>已下线</option>
+          </select></div>
+        <div class="field"><label class="flabel">定时发布（留空立即）</label><input class="input" type="datetime-local" id="scheduledAt" value="{{ initial.scheduled_at }}"></div>
+      </div>
+      {% if news %}<div class="card"><h4>信息</h4><div class="muted small">ID {{ news.pk }} · 浏览 {{ news.view_count }} · 点赞 {{ news.like_count }}<br>创建 {{ news.created_at|date:'Y-m-d H:i' }}</div></div>{% endif %}
+    </aside>
+  </div>
+</div>
+{{ initial|json_script:"editor-initial" }}
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/rich-editor.js' %}"></script>
+<script src="{% static 'js/console_edit.js' %}"></script>
+{% endblock %}

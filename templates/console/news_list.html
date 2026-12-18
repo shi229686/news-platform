@@ -1,0 +1,85 @@
+{% extends 'console/base.html' %}
+{% load static %}
+{% block title %}资讯{% endblock %}
+{% block crumb %}控制台 / <b>资讯</b>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>资讯</h1><div class="sub">共 {{ total }} 篇{% if shown != total %} · 当前筛选 {{ shown }} 篇{% endif %}</div></div>
+  <div class="ph-right"><a class="btn primary" href="{% url 'console:news_new' %}">＋ 新建资讯</a></div></div>
+
+<div class="toolbar" style="flex-wrap:wrap">
+  {% for key, label, n in status_chips %}
+    <a class="chip click {% if status == key %}on{% endif %}" href="{% querystring status=key page=None %}">{{ label }} {{ n }}</a>
+  {% endfor %}
+  <span style="width:1px;height:20px;background:var(--line);margin:0 4px"></span>
+  <a class="chip click {% if not flag %}on{% endif %}" href="{% querystring flag=None page=None %}">不按标记</a>
+  <a class="chip click {% if flag == 'pinned' %}on{% endif %}" href="{% querystring flag='pinned' page=None %}">置顶 {{ flag_counts.pinned }}</a>
+  <a class="chip click {% if flag == 'hot' %}on{% endif %}" href="{% querystring flag='hot' page=None %}">热门 {{ flag_counts.hot }}</a>
+  {% if q or category or tag or collection or flag or status != 'all' or sort != 'new' %}
+  <a class="link" style="margin-left:auto" href="/console/news/">重置筛选</a>
+  {% endif %}
+</div>
+
+<form class="toolbar" method="get" style="flex-wrap:wrap">
+  <input type="hidden" name="status" value="{{ status }}">
+  <input type="hidden" name="flag" value="{{ flag }}">
+  <input class="input" name="q" value="{{ q }}" placeholder="搜索标题 / 作者 / 编号…" style="width:230px">
+  <select class="input" name="category" style="width:130px">
+    <option value="">全部分类</option>
+    {% for c in categories %}<option value="{{ c.id }}" {% if category == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <select class="input" name="tag" style="width:130px">
+    <option value="">全部标签</option>
+    {% for t in tags %}<option value="{{ t.id }}" {% if tag == t.id|stringformat:'s' %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+  </select>
+  <select class="input" name="collection" style="width:160px">
+    <option value="">全部合集</option>
+    {% for c in collections %}<option value="{{ c.id }}" {% if collection == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <input type="hidden" name="sort" value="{{ sort }}">
+  <input type="hidden" name="order" value="{{ order }}">
+  <button class="btn primary" type="submit">筛选</button>
+</form>
+
+<div class="toolbar" style="gap:6px">
+  <span class="muted small">排序</span>
+  <a class="chip click {% if sort == 'new' %}on{% endif %}" title="点击切换正序 / 逆序"
+     href="{% if sort == 'new' and order == 'desc' %}{% querystring sort='new' order='asc' page=None %}{% else %}{% querystring sort='new' order='desc' page=None %}{% endif %}">最新{% if sort == 'new' %} {% if order == 'desc' %}↓{% else %}↑{% endif %}{% endif %}</a>
+  <a class="chip click {% if sort == 'updated' %}on{% endif %}" title="点击切换正序 / 逆序"
+     href="{% if sort == 'updated' and order == 'desc' %}{% querystring sort='updated' order='asc' page=None %}{% else %}{% querystring sort='updated' order='desc' page=None %}{% endif %}">最近更新{% if sort == 'updated' %} {% if order == 'desc' %}↓{% else %}↑{% endif %}{% endif %}</a>
+  <a class="chip click {% if sort == 'views' %}on{% endif %}" title="点击切换正序 / 逆序"
+     href="{% if sort == 'views' and order == 'desc' %}{% querystring sort='views' order='asc' page=None %}{% else %}{% querystring sort='views' order='desc' page=None %}{% endif %}">浏览最多{% if sort == 'views' %} {% if order == 'desc' %}↓{% else %}↑{% endif %}{% endif %}</a>
+  <span class="muted small">（再次点击当前排序可切换正序/逆序）</span>
+</div>
+
+{% if rows %}
+<div class="card tbl-wrap"><table class="tbl"><thead><tr>
+  <th style="width:30px"><input type="checkbox" class="chk" data-check-all></th>
+  <th>标题</th><th>作者</th><th>状态</th><th><a style="color:inherit;text-decoration:none" title="点击切换浏览正序/逆序" href="{% if sort == 'views' and order == 'desc' %}{% querystring sort='views' order='asc' page=None %}{% else %}{% querystring sort='views' order='desc' page=None %}{% endif %}">浏览 {% if sort == 'views' %}{% if order == 'desc' %}↓{% else %}↑{% endif %}{% endif %}</a></th><th><a style="color:inherit;text-decoration:none" title="点击切换时间正序/逆序" href="{% if sort == 'new' and order == 'desc' %}{% querystring sort='new' order='asc' page=None %}{% else %}{% querystring sort='new' order='desc' page=None %}{% endif %}">创建时间 {% if sort == 'new' %}{% if order == 'desc' %}↓{% else %}↑{% endif %}{% endif %}</a></th><th style="width:140px">标记</th><th></th>
+</tr></thead><tbody>
+{% for r in rows %}
+<tr data-id="{{ r.id }}" data-title="{{ r.title }}" data-author="{{ r.author }}" data-label="{{ r.label }}" data-cls="{{ r.cls }}" data-views="{{ r.views }}" data-time="{{ r.time }}">
+  <td><input type="checkbox" class="chk" data-check="{{ r.id }}"></td>
+  <td><div class="title">{{ r.title }}</div><div class="sub">{{ r.cat }} · #{{ r.id }}</div></td>
+  <td>{{ r.author }}</td>
+  <td><span class="chip {{ r.cls }}">{{ r.label }}</span></td>
+  <td class="num">{{ r.views }}</td>
+  <td class="muted">{{ r.time }}</td>
+  <td>
+    <button type="button" class="chip outline click {% if r.is_pinned %}on{% endif %}" data-flag="pinned" data-id="{{ r.id }}" title="点击切换置顶">置顶</button>
+    <button type="button" class="chip outline click {% if r.is_hot %}on{% endif %}" data-flag="hot" data-id="{{ r.id }}" title="点击切换热门">热门</button>
+  </td>
+  <td style="text-align:right"><a class="link" href="{% url 'console:news_edit' r.id %}?next={{ request.get_full_path|urlencode }}">编辑</a></td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+<div style="display:flex;gap:8px;align-items:center;margin-top:14px">
+  {% if page.has_previous %}<a class="btn sm" href="{% querystring page=page.previous_page_number %}">上一页</a>{% endif %}
+  <span class="muted small">第 {{ page.number }} / {{ page.paginator.num_pages }} 页（{{ page.paginator.count }} 条）</span>
+  {% if page.has_next %}<a class="btn sm" href="{% querystring page=page.next_page_number %}">下一页</a>{% endif %}
+</div>
+{% else %}
+<div class="card empty"><svg class="icon"><use href="#i-doc"></use></svg><div class="big">没有符合条件的资讯</div><div>换个筛选条件试试</div></div>
+{% endif %}
+<div id="drawer-root"></div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/console_list.js' %}"></script>{% endblock %}

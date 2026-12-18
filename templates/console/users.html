@@ -1,0 +1,38 @@
+{% extends 'console/base.html' %}
+{% block title %}用户{% endblock %}
+{% block crumb %}控制台 / <b>用户</b>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>用户</h1><div class="sub">共 {{ total }} 位用户 · 点「编辑」可到旧后台修改状态与权限</div></div></div>
+<div class="toolbar">
+  <a class="chip click {% if status == 'all' %}on{% endif %}" href="?status=all">全部</a>
+  <a class="chip click {% if status == 'active' %}on{% endif %}" href="?status=active">正常</a>
+  <a class="chip click {% if status == 'muted' %}on{% endif %}" href="?status=muted">禁言中</a>
+  <a class="chip click {% if status == 'banned' %}on{% endif %}" href="?status=banned">已封号</a>
+  <form method="get" style="margin-left:auto;display:flex;gap:6px">
+    <input type="hidden" name="status" value="{{ status }}">
+    <input class="input" name="q" value="{{ q }}" placeholder="搜索用户名 / 邮箱" style="width:220px">
+    <button class="btn" type="submit">搜索</button>
+  </form>
+</div>
+{% if rows %}
+<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>用户</th><th>邮箱</th><th>投稿</th><th>评论</th><th>状态</th><th>注册</th><th>最近登录</th><th></th></tr></thead><tbody>
+{% for r in rows %}
+<tr>
+  <td><div style="display:flex;gap:8px;align-items:center"><span class="avatar sm" style="background:{{ r.color }}">{{ r.initial }}</span><span class="title">{{ r.username }}</span>{% if r.is_staff %}<span class="chip blue">管理员</span>{% endif %}</div></td>
+  <td class="muted">{{ r.email }}</td>
+  <td class="num">{{ r.news_count }}</td><td class="num">{{ r.comment_count }}</td>
+  <td><span class="chip {{ r.status_cls }}">{{ r.status_label }}</span></td>
+  <td class="muted">{{ r.date_joined }}</td><td class="muted">{{ r.last_login }}</td>
+  <td><a class="link" href="/admin/accounts/user/{{ r.id }}/change/">编辑</a></td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+<div style="display:flex;gap:8px;align-items:center;margin-top:14px">
+  {% if page.has_previous %}<a class="btn sm" href="?status={{ status }}&q={{ q|urlencode }}&page={{ page.previous_page_number }}">上一页</a>{% endif %}
+  <span class="muted small">第 {{ page.number }} / {{ page.paginator.num_pages }} 页（{{ page.paginator.count }} 条）</span>
+  {% if page.has_next %}<a class="btn sm" href="?status={{ status }}&q={{ q|urlencode }}&page={{ page.next_page_number }}">下一页</a>{% endif %}
+</div>
+{% else %}
+<div class="card empty"><svg class="icon"><use href="#i-users"></use></svg><div class="big">没有符合条件的用户</div></div>
+{% endif %}
+{% endblock %}

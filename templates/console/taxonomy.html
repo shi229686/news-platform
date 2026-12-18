@@ -1,0 +1,17 @@
+{% extends 'console/base.html' %}
+{% block title %}分类 · 标签 · 合集{% endblock %}
+{% block crumb %}控制台 / <b>分类 · 标签 · 合集</b>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>分类 · 标签 · 合集</h1><div class="sub">前台筛选项来自这里</div></div></div>
+<div class="mini-grid">
+  <div class="card mini-card"><h3>分类（{{ categories|length }}）</h3>
+    <div class="tags">{% for c in categories %}<span class="tag-chip">{{ c.obj.name }} <span>{{ c.n }}</span></span>{% endfor %}</div>
+    <a class="link" href="/admin/news/category/">管理分类 →</a></div>
+  <div class="card mini-card"><h3>标签（{{ tags|length }}）</h3>
+    <div class="tags">{% for t in tags %}<span class="tag-chip">{{ t.obj.name }} <span>{{ t.n }}</span></span>{% endfor %}</div>
+    <a class="link" href="/admin/news/tag/">管理标签 →</a></div>
+  <div class="card mini-card"><h3>合集（{{ collections|length }}）</h3>
+    <div class="tags">{% for c in collections %}<span class="tag-chip">{{ c.obj.name }} <span>{{ c.n }}</span></span>{% endfor %}</div>
+    <a class="link" href="/admin/news/collection/">管理合集 →</a></div>
+</div>
+{% endblock %}

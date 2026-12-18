@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}友情链接 - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="rt-all">
+  <div class="rt-allhead">
+    <div>
+      <h1>友情链接</h1>
+      <div class="rt-allsub">共 {{ links|length }} 个链接</div>
+    </div>
+  </div>
+  <div class="rt-linkgrid">
+    {% for link in links %}
+    <a class="rt-linkcard" href="{{ link.url }}" target="_blank" rel="nofollow noopener">
+      <span class="rt-linkdot"></span>
+      <span>{{ link.name }}</span>
+      <i class="fas fa-arrow-up-right-from-square"></i>
+    </a>
+    {% empty %}
+    <div class="rt-empty">
+      <i class="fas fa-link"></i>
+      <p>暂无友情链接</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

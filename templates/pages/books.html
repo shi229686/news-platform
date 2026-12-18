@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}资料书架 - {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="books-section">
+    <div class="books-head">
+        <div class="books-head-title">
+            <h2><i class="fas fa-book-open"></i> 资料书架</h2>
+            <span class="books-count">{% if featured_view %}精选 {{ total }} 部 · 全部 {{ all_total }} 部{% else %}共 {{ total }} 部{% endif %}</span>
+        </div>
+        {% if user.is_staff %}
+        <a class="btn btn-primary btn-sm" href="/books/manage/"><i class="fas fa-plus"></i> 管理书籍</a>
+        {% endif %}
+    </div>
+
+    <div class="books-tabs">
+        <a href="/books/" class="books-tab {% if featured_view %}active{% endif %}"><i class="fas fa-star"></i> 精选</a>
+        <a href="/books/?view=all" class="books-tab {% if not featured_view %}active{% endif %}">全部资料</a>
+    </div>
+
+    <form class="books-filter" method="GET" action="/books/">
+        <input type="text" name="q" class="books-search" placeholder="搜索书名、作者…" value="{{ q }}">
+        {% if active_category %}<input type="hidden" name="category" value="{{ active_category }}">{% endif %}
+        <button class="btn btn-primary btn-sm" type="submit"><i class="fas fa-search"></i> 搜索</button>
+    </form>
+
+    <div class="books-cats">
+        <a href="/books/{% if q %}?q={{ q|urlencode }}{% endif %}" class="books-cat {% if not active_category %}active{% endif %}">全部</a>
+        {% for c in categories %}
+        <a href="/books/?category={{ c.id }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}" class="books-cat {% if active_category == c.id|stringformat:'s' %}active{% endif %}">{{ c.name }}</a>
+        {% endfor %}
+    </div>
+
+    {% if page.object_list %}
+    <div class="books-grid">
+        {% for entry in page.object_list %}
+        {% if entry.kind == 'series' %}
+        <a class="book-card" href="/books/series/{{ entry.series.id }}/">
+            <div class="book-cover">
+                {% if entry.cover %}
+                <img src="{{ entry.cover }}" alt="{{ entry.series.name }}" loading="lazy">
+                {% else %}
+                <div class="book-cover-fallback"><i class="fas fa-layer-group"></i></div>
+                {% endif %}
+                <span class="book-badge">共 {{ entry.count }} 册</span>
+            </div>
+            <div class="book-info">
+                <h3 class="book-title">{{ entry.series.name }}</h3>
+                <p class="book-author">{{ entry.first.author|default:'丛书' }}</p>
+                <div class="book-meta">
+                    <span class="book-cat">丛书</span>
+                    <span><i class="fas fa-layer-group"></i> {{ entry.count }} 册</span>
+                </div>
+            </div>
+        </a>
+        {% else %}
+        <a class="book-card" href="/books/{{ entry.book.id }}/">
+            <div class="book-cover">
+                {% if entry.book.cover_image %}
+                <img src="{{ entry.book.cover_image }}" alt="{{ entry.book.title }}" loading="lazy">
+                {% else %}
+                <div class="book-cover-fallback"><i class="fas fa-book"></i></div>
+                {% endif %}
+                {% if entry.book.is_featured %}<span class="book-badge">推荐</span>{% endif %}
+            </div>
+            <div class="book-info">
+                <h3 class="book-title">{{ entry.book.title }}</h3>
+                <p class="book-author">{{ entry.book.author|default:'佚名' }}</p>
+                <div class="book-meta">
+                    {% if entry.book.category %}<span class="book-cat">{{ entry.book.category.name }}</span>{% endif %}
+                    <span><i class="far fa-eye"></i> {{ entry.book.view_count }}</span>
+                </div>
+            </div>
+        </a>
+        {% endif %}
+        {% endfor %}
+    </div>
+
+    {% if page.has_other_pages %}
+    <div class="books-pager">
+        {% if page.has_previous %}
+        <a class="books-page-btn" href="/books/?page={{ page.previous_page_number }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if active_category %}&amp;category={{ active_category }}{% endif %}{% if view_all %}&amp;view=all{% endif %}"><i class="fas fa-chevron-left"></i></a>
+        {% endif %}
+        <span class="books-page-info">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}
+        <a class="books-page-btn" href="/books/?page={{ page.next_page_number }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if active_category %}&amp;category={{ active_category }}{% endif %}{% if view_all %}&amp;view=all{% endif %}"><i class="fas fa-chevron-right"></i></a>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="books-empty">
+        <i class="fas fa-book-open"></i>
+        <p>{% if q or active_category %}没有找到匹配的资料{% else %}书架还是空的，管理员正在整理中…{% endif %}</p>
+        {% if user.is_staff %}
+        <a class="btn btn-primary btn-sm" href="/books/manage/"><i class="fas fa-plus"></i> 去添加书籍</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}我的投稿 - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<section class="profile-section">
+    <div class="section-header">
+        <h2><i class="fas fa-newspaper"></i> 我的投稿</h2>
+    </div>
+    {% if posts %}
+    <div class="news-grid">
+        {% for post in posts %}
+        <article class="news-card">
+            <a href="{% if post.status == 'approved' %}/news/{{ post.id }}/{% else %}javascript:;{% endif %}" class="news-card-link">
+                <div class="news-card-image">
+                    {% if post.cover_image %}
+                    <img src="{{ post.cover_image }}" alt="{{ post.title }}" loading="lazy">
+                    {% else %}
+                    <div class="news-card-placeholder"><i class="fas fa-newspaper"></i></div>
+                    {% endif %}
+                    {% if post.status == 'pending' %}<span class="badge badge-pending">审核中</span>{% endif %}
+                    {% if post.status == 'approved' %}<span class="badge badge-approved">已通过</span>{% endif %}
+                    {% if post.status == 'rejected' %}<span class="badge badge-rejected">已驳回</span>{% endif %}
+                    {% if post.status == 'offline' %}<span class="badge badge-rejected">已下线</span>{% endif %}
+                </div>
+                <div class="news-card-body">
+                    <h3 class="news-card-title">{{ post.title }}</h3>
+                    <div class="news-card-meta">
+                        <span><i class="far fa-clock"></i> {{ post.created_at|date:'Y-m-d' }}</span>
+                        <span><i class="far fa-eye"></i> {{ post.view_count }}</span>
+                    </div>
+                </div>
+            </a>
+            {% if post.status == 'rejected' %}
+            <div class="post-reject">
+                <p class="post-reject-reason"><i class="fas fa-exclamation-circle"></i> 驳回原因：{{ post.reject_reason|default:'未填写' }}</p>
+                {% if user.can_submit %}
+                <a href="/user/posts/{{ post.id }}/edit/" class="btn btn-primary btn-sm">修改并重新提交</a>
+                {% endif %}
+            </div>
+            {% elif post.status == 'pending' %}
+            <div class="post-reject">
+                <a href="/user/posts/{{ post.id }}/edit/" class="btn btn-outline btn-sm">修改内容</a>
+            </div>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="news-empty">
+        <i class="fas fa-inbox"></i>
+        <p>暂无投稿记录</p>
+        <a href="/submit/" class="btn btn-primary">去投稿</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,23 @@
+[Unit]
+Description=资讯头条 Gunicorn 服务
+After=network.target mysql.service redis.service
+Wants=mysql.service redis.service
+
+[Service]
+Type=notify
+User=root
+Group=root
+WorkingDirectory=/srv/news_platform
+EnvironmentFile=/srv/news_platform/.env
+ExecStart=/srv/news_platform/venv/bin/gunicorn -c /srv/news_platform/gunicorn_config.py config.wsgi:application
+ExecReload=/bin/kill -s HUP $MAINPID
+ExecStop=/bin/kill -s TERM $MAINPID
+PrivateTmp=true
+KillMode=mixed
+KillSignal=SIGQUIT
+TimeoutStopSec=10
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+{% extends 'console/base.html' %}
+{% block title %}设置{% endblock %}
+{% block crumb %}控制台 / <b>设置</b>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>设置</h1><div class="sub">站点内容与规则（低频设置暂沿用旧后台）</div></div></div>
+<div class="card" style="padding:4px 14px">
+  <a class="kv" href="/admin/announcement/announcement/" style="text-decoration:none;color:inherit"><svg class="icon"><use href="#i-bell"></use></svg><div><div style="font-weight:600;font-size:13px">公告管理</div><div class="muted small">全站弹窗公告</div></div><span class="chev">›</span></a>
+  <a class="kv" href="/admin/news/banner/" style="text-decoration:none;color:inherit"><svg class="icon"><use href="#i-images"></use></svg><div><div style="font-weight:600;font-size:13px">轮播图</div><div class="muted small">首页轮播</div></div><span class="chev">›</span></a>
+  <a class="kv" href="/admin/content_control/sensitiveword/" style="text-decoration:none;color:inherit"><svg class="icon"><use href="#i-flag"></use></svg><div><div style="font-weight:600;font-size:13px">敏感词</div><div class="muted small">提交时自动拦截</div></div><span class="chev">›</span></a>
+  <a class="kv" href="/admin/links/friendlylink/" style="text-decoration:none;color:inherit"><svg class="icon"><use href="#i-tag"></use></svg><div><div style="font-weight:600;font-size:13px">友情链接</div><div class="muted small">页脚外链</div></div><span class="chev">›</span></a>
+  <a class="kv" href="/admin/interaction/notification/" style="text-decoration:none;color:inherit"><svg class="icon"><use href="#i-chat"></use></svg><div><div style="font-weight:600;font-size:13px">站内通知</div><div class="muted small">用户消息</div></div><span class="chev">›</span></a>
+  <a class="kv" href="/admin/content_control/operationlog/" style="text-decoration:none;color:inherit"><svg class="icon"><use href="#i-doc"></use></svg><div><div style="font-weight:600;font-size:13px">操作日志</div><div class="muted small">审计记录</div></div><span class="chev">›</span></a>
+  <a class="kv" href="/admin/accounts/user/" style="text-decoration:none;color:inherit"><svg class="icon"><use href="#i-users"></use></svg><div><div style="font-weight:600;font-size:13px">用户（旧后台）</div><div class="muted small">状态与权限修改</div></div><span class="chev">›</span></a>
+  <a class="kv" href="/admin/" style="text-decoration:none;color:inherit"><svg class="icon"><use href="#i-gear"></use></svg><div><div style="font-weight:600;font-size:13px">Django 管理后台（应急）</div><div class="muted small">全部模型的完整 CRUD</div></div><span class="chev">›</span></a>
+</div>
+{% endblock %}

@@ -1,0 +1,400 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}书籍管理 - {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="manage-section">
+    <div class="manage-head">
+        <div>
+            <h2><i class="fas fa-book-medical"></i> 书籍管理</h2>
+            <p class="manage-sub">维护资料书架的书目与外链，只有管理员可见</p>
+        </div>
+        <div class="manage-head-actions">
+            <a class="btn btn-outline btn-sm" href="/books/"><i class="fas fa-book-open"></i> 查看书架</a>
+            <button class="btn btn-primary btn-sm" type="button" id="newBookBtn"><i class="fas fa-plus"></i> 新增书籍</button>
+        </div>
+    </div>
+
+    <div class="manage-table-wrap">
+        <table class="manage-table">
+            <thead>
+                <tr>
+                    <th>封面</th>
+                    <th>书名</th>
+                    <th>作者</th>
+                    <th>分类</th>
+                    <th>丛书</th>
+                    <th>状态</th>
+                    <th>排序</th>
+                    <th>下载</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="bookRows">
+                <tr><td colspan="8" class="manage-empty">加载中…</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="manage-mask" id="bookModal" hidden>
+    <div class="manage-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="manage-modal-head">
+            <h3 id="modalTitle">新增书籍</h3>
+            <button type="button" class="manage-modal-close" id="modalClose" aria-label="关闭">&times;</button>
+        </div>
+
+        <form id="bookForm" class="manage-form">
+            <label class="manage-field manage-field-full">
+                <span>书名 <em>*</em></span>
+                <input type="text" name="title" maxlength="200" required placeholder="例如：毛泽东选集（第一卷）">
+            </label>
+
+            <label class="manage-field">
+                <span>作者 / 编者</span>
+                <input type="text" name="author" maxlength="100" placeholder="例如：毛泽东">
+            </label>
+
+            <label class="manage-field">
+                <span>分类</span>
+                <input type="text" name="category" maxlength="50" list="categoryOptions" placeholder="选择或输入新分类">
+                <datalist id="categoryOptions"></datalist>
+            </label>
+
+            <label class="manage-field">
+                <span>所属丛书</span>
+                <input type="text" name="series" maxlength="120" list="seriesOptions" placeholder="留空为单册；输入名称可新建丛书">
+                <datalist id="seriesOptions"></datalist>
+            </label>
+
+            <label class="manage-field">
+                <span>卷 / 册名</span>
+                <input type="text" name="volume_label" maxlength="50" placeholder="例如：第一卷 / 上册">
+            </label>
+
+            <label class="manage-field">
+                <span>卷序（越小越前）</span>
+                <input type="number" name="volume_order" value="0" step="1">
+            </label>
+
+            <div class="manage-field manage-field-full">
+                <span>封面</span>
+                <div class="manage-cover-row">
+                    <div class="manage-cover-preview" id="coverPreview"><i class="fas fa-book"></i></div>
+                    <div class="manage-cover-controls">
+                        <input type="text" name="cover_image" maxlength="500" placeholder="粘贴图片链接，或点右侧上传">
+                        <label class="manage-upload-btn">
+                            <i class="fas fa-upload"></i> 上传图片
+                            <input type="file" id="coverFile" accept="image/*" hidden>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <label class="manage-field manage-field-full">
+                <span>简介</span>
+                <textarea name="summary" rows="3" placeholder="书籍内容、版本、页数等说明"></textarea>
+            </label>
+
+            <label class="manage-field manage-field-full">
+                <span>下载链接</span>
+                <input type="url" name="download_url" maxlength="1000" placeholder="https://pan.baidu.com/s/...">
+            </label>
+
+            <label class="manage-field">
+                <span>来源</span>
+                <input type="text" name="source_name" maxlength="50" placeholder="例如：百度网盘 / 官网">
+            </label>
+
+            <label class="manage-field">
+                <span>提取码</span>
+                <input type="text" name="extract_code" maxlength="20" placeholder="可选">
+            </label>
+
+            <label class="manage-field">
+                <span>排序（越小越前）</span>
+                <input type="number" name="sort_order" value="0" step="1">
+            </label>
+
+            <div class="manage-field manage-field-checks">
+                <label><input type="checkbox" name="is_published" checked> 上架展示</label>
+                <label><input type="checkbox" name="is_featured"> 推荐 / 置顶</label>
+            </div>
+
+            <div class="manage-modal-foot">
+                <span class="manage-form-msg" id="formMsg"></span>
+                <button type="button" class="btn btn-outline btn-sm" id="cancelBtn">取消</button>
+                <button type="submit" class="btn btn-primary btn-sm" id="saveBtn">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    var rows = document.getElementById('bookRows');
+    var modal = document.getElementById('bookModal');
+    var form = document.getElementById('bookForm');
+    var modalTitle = document.getElementById('modalTitle');
+    var coverPreview = document.getElementById('coverPreview');
+    var coverFile = document.getElementById('coverFile');
+    var formMsg = document.getElementById('formMsg');
+    var categoryOptions = document.getElementById('categoryOptions');
+    var seriesOptions = document.getElementById('seriesOptions');
+    var editingId = null;
+    var bookMap = {};
+
+    function getCSRF() {
+        var cookies = document.cookie.split(';');
+        for (var i = 0; i < cookies.length; i++) {
+            var c = cookies[i].trim();
+            if (c.startsWith('csrftoken=')) return c.substring('csrftoken='.length);
+        }
+        return '';
+    }
+
+    function esc(value) {
+        var div = document.createElement('div');
+        div.textContent = value == null ? '' : String(value);
+        return div.innerHTML;
+    }
+
+    function setCover(url) {
+        var input = form.querySelector('[name="cover_image"]');
+        input.value = url || '';
+        if (url) {
+            coverPreview.innerHTML = '<img src="' + esc(url) + '" alt="">';
+        } else {
+            coverPreview.innerHTML = '<i class="fas fa-book"></i>';
+        }
+    }
+
+    function load() {
+        fetch('/api/books/manage/', { headers: { 'Accept': 'application/json' } })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.code !== 200) {
+                    rows.innerHTML = '<tr><td colspan="8" class="manage-empty">' + esc(data.message || '加载失败') + '</td></tr>';
+                    return;
+                }
+                var books = data.data.books || [];
+                bookMap = {};
+                categoryOptions.innerHTML = '';
+                (data.data.categories || []).forEach(function(c) {
+                    var option = document.createElement('option');
+                    option.value = c.name;
+                    categoryOptions.appendChild(option);
+                });
+                seriesOptions.innerHTML = '';
+                (data.data.series || []).forEach(function(s) {
+                    var option = document.createElement('option');
+                    option.value = s.name;
+                    seriesOptions.appendChild(option);
+                });
+                if (!books.length) {
+                    rows.innerHTML = '<tr><td colspan="8" class="manage-empty">还没有书籍，点右上角「新增书籍」开始</td></tr>';
+                    return;
+                }
+                var html = '';
+                books.forEach(function(b) {
+                    bookMap[b.id] = b;
+                    var cover = b.cover_image
+                        ? '<img src="' + esc(b.cover_image) + '" alt="">'
+                        : '<i class="fas fa-book"></i>';
+                    html += '<tr data-id="' + b.id + '">' +
+                        '<td><div class="manage-cover">' + cover + '</div></td>' +
+                        '<td><div class="manage-title">' + esc(b.title) + '</div>' +
+                            (b.is_featured ? '<span class="manage-tag">推荐</span>' : '') + '</td>' +
+                        '<td>' + esc(b.author || '—') + '</td>' +
+                        '<td>' + esc(b.category || '—') + '</td>' +
+                        '<td>' + esc(b.series || '—') + '</td>' +
+                        '<td><span class="manage-status ' + (b.is_published ? 'on' : 'off') + '">' +
+                            (b.is_published ? '已上架' : '未上架') + '</span></td>' +
+                        '<td>' + (b.sort_order || 0) + '</td>' +
+                        '<td>' + (b.download_count || 0) + '</td>' +
+                        '<td class="manage-actions">' +
+                            '<button type="button" class="manage-btn" data-act="edit">编辑</button>' +
+                            '<button type="button" class="manage-btn" data-act="toggle">' +
+                                (b.is_published ? '下架' : '上架') + '</button>' +
+                            '<button type="button" class="manage-btn danger" data-act="del">删除</button>' +
+                        '</td>' +
+                    '</tr>';
+                });
+                rows.innerHTML = html;
+            })
+            .catch(function() {
+                rows.innerHTML = '<tr><td colspan="8" class="manage-empty">网络错误，刷新重试</td></tr>';
+            });
+    }
+
+    function openModal(book) {
+        editingId = book ? book.id : null;
+        modalTitle.textContent = book ? '编辑书籍' : '新增书籍';
+        form.reset();
+        formMsg.textContent = '';
+        form.querySelector('[name="sort_order"]').value = '0';
+        form.querySelector('[name="is_published"]').checked = true;
+        form.querySelector('[name="is_featured"]').checked = false;
+        setCover('');
+        if (book) {
+            form.querySelector('[name="title"]').value = book.title || '';
+            form.querySelector('[name="author"]').value = book.author || '';
+            form.querySelector('[name="category"]').value = book.category || '';
+            form.querySelector('[name="summary"]').value = book.summary || '';
+            form.querySelector('[name="download_url"]').value = book.download_url || '';
+            form.querySelector('[name="source_name"]').value = book.source_name || '';
+            form.querySelector('[name="extract_code"]').value = book.extract_code || '';
+            form.querySelector('[name="sort_order"]').value = book.sort_order || 0;
+            form.querySelector('[name="series"]').value = book.series || '';
+            form.querySelector('[name="volume_label"]').value = book.volume_label || '';
+            form.querySelector('[name="volume_order"]').value = book.volume_order || 0;
+            form.querySelector('[name="is_published"]').checked = !!book.is_published;
+            form.querySelector('[name="is_featured"]').checked = !!book.is_featured;
+            setCover(book.cover_image);
+        }
+        modal.hidden = false;
+        document.body.classList.add('modal-open');
+        setTimeout(function() { form.querySelector('[name="title"]').focus(); }, 50);
+    }
+
+    function closeModal() {
+        modal.hidden = true;
+        document.body.classList.remove('modal-open');
+    }
+
+    function save() {
+        var payload = {
+            title: form.querySelector('[name="title"]').value.trim(),
+            author: form.querySelector('[name="author"]').value.trim(),
+            category: form.querySelector('[name="category"]').value.trim(),
+            cover_image: form.querySelector('[name="cover_image"]').value.trim(),
+            summary: form.querySelector('[name="summary"]').value.trim(),
+            download_url: form.querySelector('[name="download_url"]').value.trim(),
+            source_name: form.querySelector('[name="source_name"]').value.trim(),
+            extract_code: form.querySelector('[name="extract_code"]').value.trim(),
+            sort_order: parseInt(form.querySelector('[name="sort_order"]').value, 10) || 0,
+            series: form.querySelector('[name="series"]').value.trim(),
+            volume_label: form.querySelector('[name="volume_label"]').value.trim(),
+            volume_order: parseInt(form.querySelector('[name="volume_order"]').value, 10) || 0,
+            is_published: form.querySelector('[name="is_published"]').checked,
+            is_featured: form.querySelector('[name="is_featured"]').checked
+        };
+        if (!payload.title) {
+            formMsg.textContent = '书名不能为空';
+            return;
+        }
+        var url = editingId ? '/api/books/manage/' + editingId + '/' : '/api/books/manage/';
+        var saveBtn = document.getElementById('saveBtn');
+        saveBtn.disabled = true;
+        saveBtn.textContent = '保存中…';
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCSRF(),
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.code === 200) {
+                closeModal();
+                load();
+            } else {
+                formMsg.textContent = data.message || '保存失败';
+            }
+        })
+        .catch(function() { formMsg.textContent = '网络错误，请重试'; })
+        .finally(function() {
+            saveBtn.disabled = false;
+            saveBtn.textContent = '保存';
+        });
+    }
+
+    function togglePublish(id) {
+        var book = bookMap[id];
+        if (!book) return;
+        var payload = {
+            title: book.title,
+            author: book.author,
+            category: book.category,
+            cover_image: book.cover_image,
+            summary: book.summary,
+            download_url: book.download_url,
+            source_name: book.source_name,
+            extract_code: book.extract_code,
+            sort_order: book.sort_order,
+            series: book.series,
+            volume_label: book.volume_label,
+            volume_order: book.volume_order,
+            is_published: !book.is_published,
+            is_featured: book.is_featured
+        };
+        fetch('/api/books/manage/' + id + '/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCSRF() },
+            body: JSON.stringify(payload)
+        }).then(function(r) { return r.json(); }).then(function() { load(); });
+    }
+
+    function removeBook(id) {
+        if (!confirm('确定删除这本书吗？删除后不可恢复。')) return;
+        fetch('/api/books/manage/' + id + '/delete/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCSRF() }
+        }).then(function(r) { return r.json(); }).then(function() { load(); });
+    }
+
+    document.getElementById('newBookBtn').addEventListener('click', function() { openModal(null); });
+    document.getElementById('modalClose').addEventListener('click', closeModal);
+    document.getElementById('cancelBtn').addEventListener('click', closeModal);
+    modal.addEventListener('click', function(e) { if (e.target === modal) closeModal(); });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
+
+    form.addEventListener('submit', function(e) { e.preventDefault(); save(); });
+
+    rows.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-act]');
+        if (!btn) return;
+        var id = parseInt(btn.closest('tr').getAttribute('data-id'), 10);
+        var act = btn.getAttribute('data-act');
+        if (act === 'edit') openModal(bookMap[id]);
+        else if (act === 'toggle') togglePublish(id);
+        else if (act === 'del') removeBook(id);
+    });
+
+    form.querySelector('[name="cover_image"]').addEventListener('input', function() {
+        setCover(this.value.trim());
+    });
+
+    coverFile.addEventListener('change', function() {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        formMsg.textContent = '封面上传中…';
+        var data = new FormData();
+        data.append('image', file);
+        fetch('/api/upload/image/', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCSRF() },
+            body: data
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            if (res.success && res.url) {
+                setCover(res.url);
+                formMsg.textContent = '封面上传成功';
+            } else {
+                formMsg.textContent = res.message || '上传失败';
+            }
+        })
+        .catch(function() { formMsg.textContent = '上传失败，请重试'; });
+    });
+
+    load();
+})();
+</script>
+{% endblock %}

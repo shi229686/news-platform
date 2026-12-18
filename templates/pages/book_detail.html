@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ book.title }} - 资料书架 - {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="book-detail">
+    <div class="book-detail-cover">
+        {% if book.cover_image %}
+        <img src="{{ book.cover_image }}" alt="{{ book.title }}">
+        {% else %}
+        <div class="book-cover-fallback"><i class="fas fa-book"></i></div>
+        {% endif %}
+        {% if book.is_featured %}<span class="book-badge">推荐</span>{% endif %}
+    </div>
+
+    <div class="book-detail-main">
+        <div class="book-detail-crumb">
+            <a href="/">首页</a> <i class="fas fa-angle-right"></i>
+            <a href="/books/">资料书架</a> <i class="fas fa-angle-right"></i>
+            <span>{{ book.title }}</span>
+        </div>
+
+        <h1 class="book-detail-title">{{ book.title }}</h1>
+        <p class="book-detail-author">
+            {{ book.author|default:'佚名' }}
+            {% if book.category %}<span class="book-detail-dot">·</span> {{ book.category.name }}{% endif %}
+        </p>
+        {% if book.series %}
+        <p class="book-detail-series">
+            <i class="fas fa-layer-group"></i> 所属丛书：
+            <a href="/books/series/{{ book.series.id }}/">{{ book.series.name }}</a>
+            {% if book.volume_label %}<span class="book-detail-dot">·</span> {{ book.volume_label }}{% endif %}
+        </p>
+        {% endif %}
+
+        <div class="book-detail-stats">
+            <span><i class="far fa-eye"></i> {{ book.view_count }} 次浏览</span>
+            <span><i class="fas fa-download"></i> {{ book.download_count }} 次下载</span>
+            {% if source_name %}<span><i class="fas fa-link"></i> {{ source_name }}</span>{% endif %}
+            <span><i class="far fa-clock"></i> {{ book.created_at|date:'Y-m-d' }}</span>
+        </div>
+
+        <div class="book-detail-actions">
+            {% if download_url or local_file %}
+                {% if user.is_authenticated %}
+                <a class="btn btn-primary" href="/books/{{ book.id }}/download/" target="_blank" rel="noopener noreferrer">
+                    <i class="fas fa-download"></i> 下载资料
+                </a>
+                {% else %}
+                <a class="btn btn-primary" href="/login/?next=/books/{{ book.id }}/download/">
+                    <i class="fas fa-lock"></i> 登录后下载
+                </a>
+                {% endif %}
+            {% else %}
+            <button class="btn btn-outline" type="button" disabled><i class="fas fa-hourglass-half"></i> 资料整理中</button>
+            {% endif %}
+            <a class="btn btn-outline" href="/books/"><i class="fas fa-arrow-left"></i> 返回书架</a>
+        </div>
+
+        {% if prev_volume or next_volume %}
+        <div class="book-volume-nav">
+            {% if prev_volume %}
+            <a href="/books/{{ prev_volume.id }}/"><i class="fas fa-angle-left"></i> {{ prev_volume.volume_label|default:prev_volume.title }}</a>
+            {% endif %}
+            {% if next_volume %}
+            <a href="/books/{{ next_volume.id }}/">{{ next_volume.volume_label|default:next_volume.title }} <i class="fas fa-angle-right"></i></a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if user.is_authenticated and extract_code %}
+        <div class="book-code">
+            <span>提取码</span>
+            <code id="extractCode">{{ extract_code }}</code>
+            <button type="button" class="book-code-copy" id="copyCodeBtn"><i class="far fa-copy"></i> 复制</button>
+        </div>
+        {% elif not user.is_authenticated and download_url %}
+        <p class="book-code-hint"><i class="fas fa-info-circle"></i> 登录后显示下载地址与提取码</p>
+        {% endif %}
+
+        <div class="book-detail-summary">
+            <h2>资料简介</h2>
+            {% if book.summary %}
+            <p>{{ book.summary|linebreaksbr }}</p>
+            {% elif book.series.summary %}
+            <p>{{ book.series.summary|linebreaksbr }}</p>
+            {% else %}
+            <p class="book-detail-muted">暂无简介</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    var btn = document.getElementById('copyCodeBtn');
+    var code = document.getElementById('extractCode');
+    if (!btn || !code) return;
+    btn.addEventListener('click', function() {
+        var text = code.textContent.trim();
+        function done() {
+            btn.innerHTML = '<i class="fas fa-check"></i> 已复制';
+            setTimeout(function() { btn.innerHTML = '<i class="far fa-copy"></i> 复制'; }, 1600);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(done);
+        } else {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            done();
+        }
+    });
+})();
+</script>
+{% endblock %}

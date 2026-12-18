@@ -1,0 +1,11 @@
+{% extends 'console/base.html' %}
+{% block title %}素材库{% endblock %}
+{% block crumb %}控制台 / <b>素材库</b>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>素材库</h1><div class="sub">COS 素材浏览与 CDN 链接</div></div>
+  <div class="ph-right"><a class="btn primary" href="/admin/media-library/">打开素材库 →</a></div></div>
+<div class="card" style="padding:22px 24px">
+  <p class="muted" style="margin-bottom:14px">素材库是只读的 COS 浏览页：列出桶里的所有文件，可直接复制 CDN 链接。点下面按钮打开。</p>
+  <a class="btn primary" href="/admin/media-library/">打开素材库</a>
+</div>
+{% endblock %}

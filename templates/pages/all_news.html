@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}所有资讯 - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="rt-all">
+  <div class="rt-allhead">
+    <div>
+      <h1>所有资讯</h1>
+      <div class="rt-allsub">共 {{ page_obj.paginator.count }} 篇</div>
+    </div>
+    <div class="rt-allright">
+      <a class="chip click {% if active_filters.sort != 'popular' %}on{% endif %}" title="点击切换正序 / 逆序"
+         href="{% if active_filters.sort != 'popular' and active_filters.order == 'desc' %}{% querystring sort='latest' order='asc' page=None %}{% else %}{% querystring sort='latest' order='desc' page=None %}{% endif %}">最新发布{% if active_filters.sort != 'popular' %} {% if active_filters.order == 'desc' %}↓{% else %}↑{% endif %}{% endif %}</a>
+      <a class="chip click {% if active_filters.sort == 'popular' %}on{% endif %}" title="点击切换正序 / 逆序"
+         href="{% if active_filters.sort == 'popular' and active_filters.order == 'desc' %}{% querystring sort='popular' order='asc' page=None %}{% else %}{% querystring sort='popular' order='desc' page=None %}{% endif %}">最热{% if active_filters.sort == 'popular' %} {% if active_filters.order == 'desc' %}↓{% else %}↑{% endif %}{% endif %}</a>
+    </div>
+  </div>
+
+  <form method="get" class="rt-allsearch">
+    {% if active_filters.category %}<input type="hidden" name="category" value="{{ active_filters.category }}">{% endif %}
+    {% if active_filters.tag %}<input type="hidden" name="tag" value="{{ active_filters.tag }}">{% endif %}
+    {% if active_filters.collection %}<input type="hidden" name="collection" value="{{ active_filters.collection }}">{% endif %}
+    {% if active_filters.period %}<input type="hidden" name="period" value="{{ active_filters.period }}">{% endif %}
+    {% if active_filters.sort %}<input type="hidden" name="sort" value="{{ active_filters.sort }}">{% endif %}
+    <input type="hidden" name="order" value="{{ active_filters.order }}">
+    <input type="text" name="q" value="{{ active_filters.q }}" placeholder="搜索资讯标题或内容…">
+    <button class="btn primary" type="submit">搜索</button>
+    {% if active_filters.q or active_filters.category or active_filters.tag or active_filters.collection or active_filters.period %}
+    <a class="rt-allclear" href="/all-news/">清空筛选</a>
+    {% endif %}
+  </form>
+
+  <div class="rt-filterrow">
+    <span class="rt-filabel">分类</span>
+    <a class="chip click {% if not active_filters.category %}on{% endif %}" href="{% querystring category=None page=None %}">全部</a>
+    {% for c in categories %}
+    <a class="chip click {% if active_filters.category == c.id|stringformat:'s' %}on{% endif %}" href="{% querystring category=c.id page=None %}">{{ c.name }}</a>
+    {% endfor %}
+  </div>
+  <div class="rt-filterrow">
+    <span class="rt-filabel">年代</span>
+    <a class="chip click {% if not active_filters.period %}on{% endif %}" href="{% querystring period=None page=None %}">全部</a>
+    {% for key, label in eras %}
+    <a class="chip click {% if active_filters.period == key %}on{% endif %}" href="{% querystring period=key page=None %}">{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  <details class="rt-filtermore">
+    <summary>更多筛选：标签 {{ active_filters.tag|default:'不限' }} · 合集 {{ active_filters.collection|default:'不限' }}</summary>
+    <div class="rt-filterrow">
+      <span class="rt-filabel">标签</span>
+      <a class="chip click {% if not active_filters.tag %}on{% endif %}" href="{% querystring tag=None page=None %}">全部</a>
+      {% for t in tags %}
+      <a class="chip click {% if active_filters.tag == t.id|stringformat:'s' %}on{% endif %}" href="{% querystring tag=t.id page=None %}">{{ t.name }}</a>
+      {% endfor %}
+    </div>
+    <div class="rt-filterrow">
+      <span class="rt-filabel">合集</span>
+      <a class="chip click {% if not active_filters.collection %}on{% endif %}" href="{% querystring collection=None page=None %}">全部</a>
+      {% for col in collections %}
+      <a class="chip click {% if active_filters.collection == col.id|stringformat:'s' %}on{% endif %}" href="{% querystring collection=col.id page=None %}">{{ col.name }}</a>
+      {% endfor %}
+    </div>
+  </details>
+
+  {% if news_list %}
+  <div class="rt-cards rt-cards-all">
+    {% for n in news_list %}
+    <a class="rt-card" href="/news/{{ n.id }}/">
+      <div class="rt-thumb"{% if n.cover_image %} style="background-image:url('{{ n.cover_image }}')"{% endif %}></div>
+      <div class="rt-card-body">
+        <div class="rt-cat">{{ n.first_cat }}{% if n.is_pinned %} · 置顶{% endif %}{% if n.is_hot %} · 热门{% endif %}</div>
+        <h3>{{ n.title }}</h3>
+        <div class="rt-ex">{{ n.excerpt_text }}</div>
+        <div class="rt-cmeta">{{ n.author.username }} · {{ n.created_at|date:'Y-m-d' }} · {{ n.view_count }} 浏览</div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+
+  {% if page_obj and page_obj.paginator.num_pages > 1 %}
+  <nav class="rt-pager">
+    {% if page_obj.has_previous %}
+    <a class="rt-page" href="{% querystring page=page_obj.previous_page_number %}">← 上一页</a>
+    {% endif %}
+    <span class="rt-pageinfo">第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</span>
+    {% if page_obj.has_next %}
+    <a class="rt-page" href="{% querystring page=page_obj.next_page_number %}">下一页 →</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="rt-empty">
+    <i class="fas fa-search"></i>
+    <p>没有找到匹配的资讯</p>
+    <p class="muted">尝试更换筛选条件或搜索关键词</p>
+    <a class="rt-btn" href="/all-news/">清空筛选</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

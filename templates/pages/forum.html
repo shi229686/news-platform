@@ -1,0 +1,542 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}留言广场 - {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="forum-section">
+    {% if user.is_authenticated %}
+    <div class="forum-composer" id="forumComposer">
+        <button type="button" class="forum-composer-trigger" id="forumComposerTrigger" aria-expanded="false" aria-controls="forumPostForm">
+            <i class="far fa-comment-dots"></i>
+            <span>说点什么…</span>
+            <i class="fas fa-pen forum-composer-trigger-icon"></i>
+        </button>
+        <form class="forum-form" id="forumPostForm" hidden>
+            {% csrf_token %}
+            <textarea name="content" class="forum-textarea" placeholder="说点什么..." required></textarea>
+            <div class="forum-form-footer">
+                <span class="forum-hint">友善交流，文明发言</span>
+                <div class="forum-form-actions">
+                    <button type="button" class="forum-cancel-btn" id="forumComposerCancel">取消</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-paper-plane"></i> 发布留言
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+    {% else %}
+    <div class="forum-login-nudge">
+        <i class="fas fa-lock"></i>
+        <p>请先 <a href="/login/">登录</a> 后参与留言</p>
+    </div>
+    {% endif %}
+
+    <div class="forum-toolbar">
+        <span class="forum-count" id="forumCount">共 0 条留言</span>
+        <div class="forum-sort">
+            <button type="button" class="forum-layout-btn" id="forumLayoutBtn" aria-pressed="false" aria-label="切换为双排" title="切换为双排">
+                <i class="fas fa-table-cells-large"></i>
+            </button>
+            <button class="forum-sort-btn active" data-sort="latest">
+                <i class="fas fa-clock"></i> 最新
+            </button>
+            <button class="forum-sort-btn" data-sort="hot">
+                <i class="fas fa-fire"></i> 最热
+            </button>
+        </div>
+    </div>
+
+    <div class="forum-list" id="forumList">
+        <div class="forum-loading" id="forumLoading">
+            <i class="fas fa-spinner fa-spin"></i> 加载中...
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    var forumList = document.getElementById('forumList');
+    var forumCount = document.getElementById('forumCount');
+    var forumLoading = document.getElementById('forumLoading');
+    var currentSort = 'latest';
+    var isStaff = false;
+
+    function escapeHtml(str) {
+        var div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    function getCSRF() {
+        var name = 'csrftoken';
+        var cookies = document.cookie.split(';');
+        for (var i = 0; i < cookies.length; i++) {
+            var c = cookies[i].trim();
+            if (c.startsWith(name + '=')) {
+                return c.substring(name.length + 1);
+            }
+        }
+        return '';
+    }
+
+    function timeAgo(dateStr) {
+        var now = new Date();
+        var date = new Date(dateStr);
+        var diff = Math.floor((now - date) / 1000);
+        if (diff < 60) return '刚刚';
+        if (diff < 3600) return Math.floor(diff / 60) + '分钟前';
+        if (diff < 86400) return Math.floor(diff / 3600) + '小时前';
+        if (diff < 2592000) return Math.floor(diff / 86400) + '天前';
+        var y = date.getFullYear();
+        var m = String(date.getMonth() + 1).padStart(2, '0');
+        var d = String(date.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + d;
+    }
+
+    function loadComments(sort) {
+        var url = '/api/comments/?sort=' + (sort || currentSort);
+        fetch(url)
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                isStaff = data.data.is_staff || false;
+                var comments = data.data.comments || [];
+                forumCount.textContent = '共 ' + comments.length + ' 条留言';
+                if (comments.length === 0) {
+                    forumList.innerHTML = '<div class="forum-empty"><i class="far fa-comment-dots"></i><p>还没有留言，快来抢沙发吧~</p></div>';
+                    return;
+                }
+                var html = '';
+                for (var i = 0; i < comments.length; i++) {
+                    html += renderCommentCard(comments[i]);
+                }
+                forumList.innerHTML = html;
+                applyContentCollapse(forumList);
+                bindLikeButtons();
+                bindAdminButtons();
+                bindReplyButtons();
+            })
+            .catch(function() {
+                forumList.innerHTML = '<div class="forum-empty"><i class="fas fa-exclamation-triangle"></i><p>加载失败，请刷新重试</p></div>';
+            });
+    }
+
+    var FORUM_COLLAPSE_LINES = 4;
+
+    function applyContentCollapse(root) {
+        var wraps = root.querySelectorAll('.forum-content-wrap');
+        for (var i = 0; i < wraps.length; i++) {
+            var wrap = wraps[i];
+            var content = wrap.querySelector('.forum-content, .forum-reply-body');
+            var btn = wrap.parentNode.querySelector('.forum-expand-btn');
+            if (!content || !btn) continue;
+            var lineHeight = parseFloat(window.getComputedStyle(content).lineHeight) || 23;
+            var collapseLines = parseInt(wrap.getAttribute('data-collapse-lines'), 10) || FORUM_COLLAPSE_LINES;
+            var maxHeight = Math.round(lineHeight * collapseLines);
+            wrap.style.setProperty('--forum-collapse-h', maxHeight + 'px');
+            wrap.classList.remove('is-collapsed', 'is-expanded');
+            btn.hidden = true;
+            btn.onclick = null;
+            btn.textContent = '展开全文';
+            btn.setAttribute('aria-expanded', 'false');
+            if (content.scrollHeight > maxHeight + 2) {
+                wrap.classList.add('is-collapsed');
+                btn.hidden = false;
+                btn.onclick = (function(w, b) {
+                    return function() {
+                        var expanded = w.classList.toggle('is-expanded');
+                        b.textContent = expanded ? '收起' : '展开全文';
+                        b.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+                        if (!expanded && w.getBoundingClientRect().top < 0) {
+                            w.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                        }
+                    };
+                })(wrap, btn);
+            }
+        }
+    }
+
+    function renderCommentCard(c) {
+        var pinnedBadge = c.is_pinned ? '<span class="forum-pinned-badge"><i class="fas fa-thumbtack"></i> 置顶</span>' : '';
+        var adminBtns = '';
+        if (isStaff) {
+            adminBtns =
+                '<button class="forum-admin-btn forum-pin-btn" data-id="' + c.id + '" data-pinned="' + (c.is_pinned ? '1' : '0') + '">' +
+                '<i class="fas fa-thumbtack"></i> ' + (c.is_pinned ? '取消置顶' : '置顶') +
+                '</button>' +
+                '<button class="forum-admin-btn forum-delete-btn" data-id="' + c.id + '">' +
+                '<i class="fas fa-trash"></i> 删除' +
+                '</button>';
+        }
+        var likedClass = c.liked ? 'liked' : '';
+        var repliesHtml = '';
+        if (c.replies && c.replies.length > 0) {
+            repliesHtml = '<div class="forum-replies">';
+            for (var r = 0; r < c.replies.length; r++) {
+                var reply = c.replies[r];
+                var replyDelBtn = '';
+                if (isStaff) {
+                    replyDelBtn = ' <button class="forum-admin-btn forum-delete-btn forum-reply-delete-btn" data-id="' + reply.id + '" style="font-size:0.7rem;padding:0 6px;"><i class="fas fa-trash"></i></button>';
+                }
+                repliesHtml += '<div class="forum-reply">' +
+                    '<div class="forum-content-wrap" data-collapse-lines="3"><div class="forum-reply-body"><strong>' + escapeHtml(reply.user.username) + '</strong>：' + escapeHtml(reply.content) + '</div></div>' +
+                    '<button type="button" class="forum-expand-btn" hidden>展开全文</button>' +
+                    replyDelBtn +
+                    '</div>';
+            }
+            repliesHtml += '</div>';
+        }
+        return '' +
+            '<div class="forum-card' + (c.is_pinned ? ' forum-card-pinned' : '') + '" data-id="' + c.id + '">' +
+            '<div class="forum-card-avatar"><i class="fas fa-user-circle"></i></div>' +
+            '<div class="forum-card-body">' +
+            '<div class="forum-card-top">' +
+            '<strong class="forum-username">' + escapeHtml(c.user.username) + '</strong>' +
+            pinnedBadge +
+            '<span class="forum-time">' + timeAgo(c.created_at) + '</span>' +
+            '</div>' +
+            '<div class="forum-content-wrap"><p class="forum-content">' + escapeHtml(c.content) + '</p></div>' +
+            '<button type="button" class="forum-expand-btn" hidden>展开全文</button>' +
+            repliesHtml +
+            '<div class="forum-card-actions">' +
+            '<button class="forum-like-btn ' + likedClass + '" data-id="' + c.id + '">' +
+            '<i class="' + (c.liked ? 'fas' : 'far') + ' fa-heart"></i> <span>' + (c.like_count || 0) + '</span>' +
+            '</button>' +
+            '<button class="forum-like-btn forum-reply-btn" data-id="' + c.id + '" data-user="' + escapeHtml(c.user.username) + '" style="color:var(--text-muted);">' +
+            '<i class="far fa-comment"></i> 回复' +
+            '</button>' +
+            adminBtns +
+            '</div>' +
+            '</div>' +
+            '</div>';
+    }
+
+    function bindLikeButtons() {
+        var btns = forumList.querySelectorAll('.forum-like-btn');
+        for (var i = 0; i < btns.length; i++) {
+            btns[i].addEventListener('click', function() {
+                var btn = this;
+                var id = btn.getAttribute('data-id');
+                fetch('/api/like/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCSRF()
+                    },
+                    body: JSON.stringify({ target_type: 'comment', target_id: parseInt(id) })
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.code === 200) {
+                        var icon = btn.querySelector('i');
+                        var span = btn.querySelector('span');
+                        span.textContent = data.data.like_count;
+                        if (data.data.liked) {
+                            btn.classList.add('liked');
+                            icon.className = 'fas fa-heart';
+                        } else {
+                            btn.classList.remove('liked');
+                            icon.className = 'far fa-heart';
+                        }
+                    } else if (data.code === 401) {
+                        toast('请先登录');
+                    }
+                });
+            });
+        }
+    }
+
+    function bindAdminButtons() {
+        var deleteBtns = forumList.querySelectorAll('.forum-delete-btn');
+        for (var i = 0; i < deleteBtns.length; i++) {
+            deleteBtns[i].addEventListener('click', function() {
+                var isReply = this.classList.contains('forum-reply-delete-btn');
+                if (!confirm(isReply ? '确定要删除这条回复吗？' : '确定要删除这条留言吗？')) return;
+                var btn = this;
+                var id = btn.getAttribute('data-id');
+                fetch('/api/comments/' + id + '/delete/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCSRF()
+                    }
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.code === 200) {
+                        var replyItem = btn.closest('.forum-reply');
+                        if (replyItem) {
+                            replyItem.remove();
+                        } else {
+                            var card = btn.closest('.forum-card');
+                            if (card) {
+                                card.style.opacity = '0';
+                                card.style.transform = 'translateX(20px)';
+                                setTimeout(function() { card.remove(); }, 300);
+                            }
+                        }
+                        updateCount();
+                    }
+                });
+            });
+        }
+
+        var pinBtns = forumList.querySelectorAll('.forum-pin-btn');
+        for (var i = 0; i < pinBtns.length; i++) {
+            pinBtns[i].addEventListener('click', function() {
+                var btn = this;
+                var id = btn.getAttribute('data-id');
+                fetch('/api/comments/' + id + '/toggle-pin/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCSRF()
+                    }
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.code === 200) {
+                        loadComments(currentSort);
+                    }
+                });
+            });
+        }
+    }
+
+    function updateCount() {
+        var cards = forumList.querySelectorAll('.forum-card');
+        forumCount.textContent = '共 ' + cards.length + ' 条留言';
+    }
+
+    function bindReplyButtons() {
+        var btns = forumList.querySelectorAll('.forum-reply-btn');
+        for (var i = 0; i < btns.length; i++) {
+            btns[i].addEventListener('click', function() {
+                var btn = this;
+                var commentId = btn.getAttribute('data-id');
+                var replyUser = btn.getAttribute('data-user');
+                var existingForm = document.querySelector('.reply-inline-form[data-parent="' + commentId + '"]');
+                if (existingForm) {
+                    existingForm.remove();
+                    return;
+                }
+                document.querySelectorAll('.reply-inline-form').forEach(function(f) { f.remove(); });
+                var cardBody = btn.closest('.forum-card-body');
+                var repliesContainer = cardBody.querySelector('.forum-replies');
+                var formHtml = '<div class="reply-inline-form" data-parent="' + commentId + '" style="margin-top:8px;">'
+                    + '<textarea class="reply-inline-textarea" placeholder="回复 ' + escapeHtml(replyUser) + '..." rows="2" style="width:100%;padding:8px;border:1px solid var(--border-color);border-radius:6px;font-family:var(--font-body);font-size:14px;resize:vertical;outline:none;"></textarea>'
+                    + '<div style="display:flex;gap:8px;margin-top:6px;justify-content:flex-end;">'
+                    + '<button class="btn btn-sm btn-outline reply-cancel-btn">取消</button>'
+                    + '<button class="btn btn-sm btn-accent reply-submit-btn" data-id="' + commentId + '">回复</button>'
+                    + '</div></div>';
+                if (repliesContainer) {
+                    repliesContainer.insertAdjacentHTML('beforeend', formHtml);
+                } else {
+                    cardBody.insertAdjacentHTML('beforeend', formHtml);
+                }
+                var formEl = document.querySelector('.reply-inline-form[data-parent="' + commentId + '"]');
+                formEl.querySelector('.reply-cancel-btn').addEventListener('click', function() { formEl.remove(); });
+                formEl.querySelector('.reply-submit-btn').addEventListener('click', function() {
+                    var textarea = formEl.querySelector('textarea');
+                    var content = textarea.value.trim();
+                    if (!content) { toast('请输入回复内容'); return; }
+                    var submitBtn = formEl.querySelector('.reply-submit-btn');
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = '提交中...';
+                    fetch('/api/comments/create/', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCSRF()},
+                        body: JSON.stringify({ content: content, parent_id: parseInt(commentId) })
+                    })
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        if (data.code === 200) {
+                            var cmt = data.data.comment || {};
+                            if (cmt.user_name) {
+                                formEl.remove();
+                                var delBtnHtml = '';
+                                if (isStaff && cmt.id) {
+                                    delBtnHtml = ' <button class="forum-admin-btn forum-delete-btn forum-reply-delete-btn" data-id="' + cmt.id + '" style="font-size:0.7rem;padding:0 6px;"><i class="fas fa-trash"></i></button>';
+                                }
+                                var replyHtml = '<div class="forum-reply">' +
+                                    '<div class="forum-content-wrap" data-collapse-lines="3"><div class="forum-reply-body"><strong>' + escapeHtml(cmt.user_name) + '</strong>：' + escapeHtml(cmt.content) + '</div></div>' +
+                                    '<button type="button" class="forum-expand-btn" hidden>展开全文</button>' +
+                                    delBtnHtml +
+                                    '</div>';
+                                if (!repliesContainer) {
+                                    repliesContainer = document.createElement('div');
+                                    repliesContainer.className = 'forum-replies';
+                                    cardBody.insertBefore(repliesContainer, cardBody.querySelector('.forum-card-actions'));
+                                }
+                                repliesContainer.insertAdjacentHTML('beforeend', replyHtml);
+                                applyContentCollapse(repliesContainer);
+                            }
+                            toast(data.data.message || '回复成功');
+                        } else {
+                            toast(data.message || '回复失败');
+                            submitBtn.disabled = false;
+                            submitBtn.textContent = '回复';
+                        }
+                    })
+                    .catch(function() {
+                        toast('网络错误，请重试');
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = '回复';
+                    });
+                });
+            });
+        }
+    }
+
+    var form = document.getElementById('forumPostForm');
+    var composerEl = document.getElementById('forumComposer');
+    var composerTrigger = document.getElementById('forumComposerTrigger');
+    var composerCancel = document.getElementById('forumComposerCancel');
+
+    function openComposer() {
+        if (!form) return;
+        form.hidden = false;
+        if (composerEl) composerEl.classList.add('is-open');
+        if (composerTrigger) composerTrigger.setAttribute('aria-expanded', 'true');
+        var ta = form.querySelector('textarea');
+        if (ta) ta.focus();
+    }
+
+    function closeComposer() {
+        if (!form) return;
+        form.hidden = true;
+        if (composerEl) composerEl.classList.remove('is-open');
+        if (composerTrigger) composerTrigger.setAttribute('aria-expanded', 'false');
+    }
+
+    if (composerTrigger) composerTrigger.addEventListener('click', openComposer);
+    if (composerCancel) composerCancel.addEventListener('click', closeComposer);
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && composerEl && composerEl.classList.contains('is-open')) {
+            closeComposer();
+            if (composerTrigger) composerTrigger.focus();
+        }
+    });
+
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            var textarea = form.querySelector('textarea');
+            var submitBtn = form.querySelector('button');
+            var content = textarea.value.trim();
+            if (!content) return;
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 发布中...';
+
+            fetch('/api/comments/create/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRF()
+                },
+                body: JSON.stringify({ content: content })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.code === 200) {
+                    textarea.value = '';
+                    if (data.data.comment && data.data.comment.user_name) {
+                        var c = data.data.comment;
+                        var card = document.createElement('div');
+                        card.className = 'forum-card forum-card-new';
+                        card.innerHTML =
+                            '<div class="forum-card-avatar"><i class="fas fa-user-circle"></i></div>' +
+                            '<div class="forum-card-body">' +
+                            '<div class="forum-card-top">' +
+                            '<strong class="forum-username">' + escapeHtml(c.user_name) + '</strong>' +
+                            '<span class="forum-time">' + escapeHtml(c.created_at) + '</span>' +
+                            '</div>' +
+                            '<div class="forum-content-wrap"><p class="forum-content">' + escapeHtml(c.content) + '</p></div>' +
+                            '<button type="button" class="forum-expand-btn" hidden>展开全文</button>' +
+                            '<div class="forum-card-actions">' +
+                            '<button class="forum-like-btn" data-id="' + c.id + '"><i class="far fa-heart"></i> <span>0</span></button>' +
+                            '<button class="forum-like-btn forum-reply-btn" data-id="' + c.id + '" data-user="' + escapeHtml(c.user_name) + '" style="color:var(--text-muted);"><i class="far fa-comment"></i> 回复</button>' +
+                            (isStaff ? '<button class="forum-admin-btn forum-delete-btn" data-id="' + c.id + '"><i class="fas fa-trash"></i> 删除</button>' : '') +
+                            '</div>' +
+                            '</div>';
+                        var empty = forumList.querySelector('.forum-empty');
+                        if (empty) empty.remove();
+                        var first = forumList.querySelector('.forum-card');
+                        if (first) {
+                            forumList.insertBefore(card, first);
+                        } else {
+                            forumList.appendChild(card);
+                        }
+                        setTimeout(function() { card.classList.remove('forum-card-new'); }, 600);
+                        bindLikeButtons();
+                        updateCount();
+                        applyContentCollapse(card);
+                        closeComposer();
+                    } else {
+                        toast(data.data.message || '留言已提交，等待管理员审核后显示');
+                    }
+                } else {
+                    toast(data.data.message || '发布失败');
+                }
+            })
+            .finally(function() {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> 发布留言';
+            });
+        });
+    }
+
+    var sortBtns = document.querySelectorAll('.forum-sort-btn');
+    for (var i = 0; i < sortBtns.length; i++) {
+        sortBtns[i].addEventListener('click', function() {
+            var sort = this.getAttribute('data-sort');
+            for (var j = 0; j < sortBtns.length; j++) {
+                sortBtns[j].classList.remove('active');
+            }
+            this.classList.add('active');
+            currentSort = sort;
+            loadComments(sort);
+        });
+    }
+
+    var layoutBtn = document.getElementById('forumLayoutBtn');
+    var FORUM_LAYOUT_KEY = 'forumLayout';
+    var currentLayout = 'single';
+
+    function setForumLayout(mode, persist) {
+        currentLayout = mode === 'double' ? 'double' : 'single';
+        var isDouble = currentLayout === 'double';
+        if (forumList) {
+            forumList.classList.toggle('is-double', isDouble);
+        }
+        if (layoutBtn) {
+            layoutBtn.classList.toggle('is-double', isDouble);
+            layoutBtn.setAttribute('aria-pressed', isDouble ? 'true' : 'false');
+            layoutBtn.setAttribute('aria-label', isDouble ? '切换为单排' : '切换为双排');
+            layoutBtn.setAttribute('title', isDouble ? '切换为单排' : '切换为双排');
+            var icon = layoutBtn.querySelector('i');
+            if (icon) icon.className = isDouble ? 'fas fa-list' : 'fas fa-table-cells-large';
+        }
+        if (persist) {
+            try { localStorage.setItem(FORUM_LAYOUT_KEY, currentLayout); } catch (e) {}
+        }
+        if (forumList) applyContentCollapse(forumList);
+    }
+
+    var savedLayout = 'single';
+    try { savedLayout = localStorage.getItem(FORUM_LAYOUT_KEY) || 'single'; } catch (e) {}
+    setForumLayout(savedLayout, false);
+    if (layoutBtn) {
+        layoutBtn.addEventListener('click', function() {
+            setForumLayout(currentLayout === 'double' ? 'single' : 'double', true);
+        });
+    }
+
+    loadComments(currentSort);
+})();
+</script>
+{% endblock %}

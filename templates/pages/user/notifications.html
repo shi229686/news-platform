@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}消息通知 - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<section class="profile-section">
+    <div class="section-header">
+        <h2><i class="fas fa-bell"></i> 消息通知</h2>
+    </div>
+    {% if notifications %}
+    <div class="notification-list">
+        {% for notification in notifications %}
+        <div class="notification-item {% if not notification.is_read %}unread{% endif %}">
+            <div class="notification-icon">
+                {% if notification.type == 'reply' %}<i class="fas fa-reply" style="color:#4a90d9;"></i>{% endif %}
+                {% if notification.type == 'news_review_result' %}<i class="fas fa-newspaper" style="color:{% if '通过' in notification.title %}#48bb78{% else %}#f56565{% endif %};"></i>{% endif %}
+                {% if notification.type == 'comment_review_result' %}<i class="fas fa-comment-dots" style="color:{% if '通过' in notification.title %}#48bb78{% else %}#f56565{% endif %};"></i>{% endif %}
+                {% if notification.type == 'system' %}<i class="fas fa-bullhorn" style="color:#ecc94b;"></i>{% endif %}
+                {% if notification.type == 'account_action' %}<i class="fas fa-user-shield" style="color:#f56565;"></i>{% endif %}
+                {% if notification.type == 'permission_change' %}<i class="fas fa-key" style="color:#ecc94b;"></i>{% endif %}
+                {% if notification.type == 'report_feedback' %}<i class="fas fa-flag" style="color:#a0aec0;"></i>{% endif %}
+                {% if notification.type == 'review_result' %}<i class="fas fa-clipboard-check" style="color:{% if '通过' in notification.title %}#48bb78{% else %}#f56565{% endif %};"></i>{% endif %}
+            </div>
+            <div class="notification-content">
+                <p>{{ notification.content }}</p>
+                <span class="notification-date">{{ notification.created_at|date:'Y-m-d H:i' }}</span>
+            </div>
+            {% if not notification.is_read %}
+            <span class="notification-dot"></span>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="news-empty">
+        <i class="fas fa-bell-slash"></i>
+        <p>暂无通知消息</p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

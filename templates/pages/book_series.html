@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ series.name }} - 资料书架 - {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="series-detail">
+    <div class="book-detail-crumb">
+        <a href="/">首页</a> <i class="fas fa-angle-right"></i>
+        <a href="/books/">资料书架</a> <i class="fas fa-angle-right"></i>
+        <span>{{ series.name }}</span>
+    </div>
+
+    <div class="series-head">
+        <div class="series-cover">
+            {% if cover %}
+            <img src="{{ cover }}" alt="{{ series.name }}">
+            {% else %}
+            <div class="book-cover-fallback"><i class="fas fa-layer-group"></i></div>
+            {% endif %}
+            <span class="book-badge">共 {{ volumes|length }} 册</span>
+        </div>
+        <div class="series-info">
+            <h1>{{ series.name }}</h1>
+            <p class="series-meta"><i class="fas fa-layer-group"></i> 丛书 · 共 {{ volumes|length }} 册</p>
+            <p class="series-summary">{{ series.summary|default:volumes.0.summary|default:'暂无简介'|linebreaksbr }}</p>
+            {% if series.download_url %}
+                {% if user.is_authenticated %}
+                <a class="btn btn-primary btn-sm" href="/books/series/{{ series.id }}/download/"><i class="fas fa-download"></i> 整包下载</a>
+                {% else %}
+                <a class="btn btn-primary btn-sm" href="/login/?next=/books/series/{{ series.id }}/"><i class="fas fa-lock"></i> 登录后下载</a>
+                {% endif %}
+            {% endif %}
+            <a class="btn btn-outline btn-sm" href="/books/"><i class="fas fa-arrow-left"></i> 返回书架</a>
+            {% if user.is_authenticated and series.extract_code %}
+            <div class="book-code" style="margin-top:12px;">
+                <span>提取码</span><code>{{ series.extract_code }}</code>
+                <span class="book-detail-muted" style="font-size:0.75rem;">（{{ series.source_name|default:'百度网盘' }}）</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <h2 class="series-volumes-title">全部册目</h2>
+    <div class="series-volumes">
+        {% for v in volumes %}
+        <a class="series-volume" href="/books/{{ v.id }}/">
+            <span class="series-volume-index">{{ forloop.counter }}</span>
+            <span class="series-volume-main">
+                <span class="series-volume-title">{{ v.title }}</span>
+                {% if v.volume_label %}<span class="series-volume-label">{{ v.volume_label }}</span>{% endif %}
+            </span>
+            <span class="series-volume-author">{{ v.author|default:'' }}</span>
+            <span class="series-volume-state {% if v.download_url %}ok{% endif %}">
+                {% if v.download_url %}可下载{% else %}整理中{% endif %}
+            </span>
+            <i class="fas fa-angle-right"></i>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

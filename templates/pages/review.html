@@ -1,0 +1,254 @@
+{% extends 'base.html' %}
+{% block title %}审核管理 - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+{% csrf_token %}
+<section class="review-section">
+    <div class="section-header">
+        <h2><i class="fas fa-clipboard-check"></i> 审核管理</h2>
+    </div>
+
+    <div class="review-tabs">
+        <button class="review-tab active" data-tab="news">待审资讯 <span id="newsCount" class="tab-count">0</span></button>
+        <button class="review-tab" data-tab="comments">待审评论 <span id="commentCount" class="tab-count">0</span></button>
+    </div>
+
+    <div class="review-content" id="reviewNews">
+        <div class="review-loading"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>
+    </div>
+
+    <div class="review-content" id="reviewComments" style="display:none;">
+        <div class="review-loading"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>
+    </div>
+
+    <div class="reject-dialog-overlay" id="rejectDialog" style="display:none;">
+        <div class="reject-dialog">
+            <h4><i class="fas fa-times-circle"></i> 驳回</h4>
+            <p class="reject-dialog-hint" id="rejectDialogHint" style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">请输入驳回原因（可为空）</p>
+            <textarea id="rejectReason" placeholder="请输入驳回原因（可选）" rows="3"></textarea>
+            <div class="reject-dialog-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="cancelReject">取消</button>
+                <button class="btn btn-danger btn-sm" id="confirmReject">确认驳回</button>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+  var csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
+  var csrf = csrfToken ? csrfToken.value : '';
+
+  var tabs = document.querySelectorAll('.review-tab');
+  tabs.forEach(function(tab) {
+    tab.addEventListener('click', function() {
+      tabs.forEach(function(t) { t.classList.remove('active'); });
+      tab.classList.add('active');
+      var target = tab.getAttribute('data-tab');
+      document.getElementById('reviewNews').style.display = target === 'news' ? 'block' : 'none';
+      document.getElementById('reviewComments').style.display = target === 'comments' ? 'block' : 'none';
+      if (target === 'news') loadNews();
+      else loadComments();
+    });
+  });
+
+  function loadNews() {
+    var container = document.getElementById('reviewNews');
+    container.innerHTML = '<div class="review-loading"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>';
+    fetch('/api/review/news/', {
+      headers: { 'X-CSRFToken': csrf }
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var items = data.results || data;
+      if (!Array.isArray(items)) items = [];
+      document.getElementById('newsCount').textContent = items.length;
+      if (items.length === 0) {
+        container.innerHTML = '<div class="review-empty"><i class="fas fa-check-circle"></i><p>暂无待审核资讯</p></div>';
+        return;
+      }
+      var html = '<div class="review-card-list">';
+      items.forEach(function(item) {
+        var contentId = 'review-content-' + item.id;
+        html += '<div class="review-card" data-id="' + item.id + '">';
+        html += '<div class="review-card-header">';
+        html += '<h4>' + escapeHtml(item.title) + '</h4>';
+        html += '<span class="review-card-author"><i class="fas fa-user"></i> ' + escapeHtml((item.author && item.author.username) ? item.author.username : '') + '</span>';
+        html += '</div>';
+        if (item.cover_image) {
+          html += '<div class="review-card-cover"><img src="' + escapeHtml(item.cover_image) + '" alt="封面" style="max-width:200px;max-height:150px;border-radius:4px;"></div>';
+        }
+        html += '<p class="review-card-excerpt">' + escapeHtml(item.summary || '') + '</p>';
+        html += '<button class="btn btn-sm btn-outline review-toggle-content" data-target="' + contentId + '"><i class="fas fa-eye"></i> 查看格式</button>';
+        html += '<div class="review-card-content" id="' + contentId + '" style="display:none;max-height:400px;overflow-y:auto;border:1px solid #e0e0e0;padding:12px;margin-top:8px;border-radius:4px;background:#fafafa;">' + (item.content || '') + '</div>';
+        html += '<div class="review-card-footer">';
+        html += '<span><i class="fas fa-clock"></i> ' + (item.created_at || '') + '</span>';
+        html += '<div class="review-card-actions">';
+        html += '<button class="btn btn-sm btn-success btn-approve" data-id="' + item.id + '" data-type="news"><i class="fas fa-check"></i> 通过</button>';
+        html += '<button class="btn btn-sm btn-danger btn-reject" data-id="' + item.id + '" data-type="news"><i class="fas fa-times"></i> 驳回</button>';
+        html += '</div></div></div>';
+      });
+      html += '</div>';
+      container.innerHTML = html;
+      bindActions();
+    })
+    .catch(function() {
+      container.innerHTML = '<p style="text-align:center;color:var(--danger-color);">加载失败，请刷新重试</p>';
+    });
+  }
+
+  function loadComments() {
+    var container = document.getElementById('reviewComments');
+    container.innerHTML = '<div class="review-loading"><i class="fas fa-spinner fa-spin"></i> 加载中...</div>';
+    fetch('/api/review/comments/', {
+      headers: { 'X-CSRFToken': csrf }
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var items = data.results || data;
+      if (!Array.isArray(items)) items = [];
+      document.getElementById('commentCount').textContent = items.length;
+      if (items.length === 0) {
+        container.innerHTML = '<div class="review-empty"><i class="fas fa-check-circle"></i><p>暂无待审核评论</p></div>';
+        return;
+      }
+      var html = '<div class="review-card-list">';
+      items.forEach(function(item) {
+        html += '<div class="review-card" data-id="' + item.id + '">';
+        html += '<div class="review-card-header">';
+        html += '<span class="review-card-author"><i class="fas fa-user"></i> ' + escapeHtml(item.user_name || '') + '</span>';
+        if (item.news_title) {
+          html += '<span class="review-card-news">@ ' + escapeHtml(item.news_title) + '</span>';
+        }
+        html += '<span><i class="fas fa-clock"></i> ' + (item.created_at || '') + '</span>';
+        html += '</div>';
+        html += '<p class="review-card-excerpt">' + escapeHtml(item.content || '') + '</p>';
+        html += '<div class="review-card-footer">';
+        html += '<div class="review-card-actions">';
+        html += '<button class="btn btn-sm btn-success btn-approve" data-id="' + item.id + '" data-type="comments"><i class="fas fa-check"></i> 通过</button>';
+        html += '<button class="btn btn-sm btn-danger btn-reject" data-id="' + item.id + '" data-type="comments"><i class="fas fa-times"></i> 驳回</button>';
+        html += '</div></div></div>';
+      });
+      html += '</div>';
+      container.innerHTML = html;
+      bindActions();
+    })
+    .catch(function() {
+      container.innerHTML = '<p style="text-align:center;color:var(--danger-color);">加载失败，请刷新重试</p>';
+    });
+  }
+
+  var pendingRejectId = null;
+  var pendingRejectType = null;
+
+  function bindActions() {
+    document.querySelectorAll('.review-toggle-content').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var targetId = btn.getAttribute('data-target');
+        var el = document.getElementById(targetId);
+        if (el) {
+          if (el.style.display === 'none') {
+            el.style.display = 'block';
+            btn.innerHTML = '<i class="fas fa-eye-slash"></i> 收起格式';
+          } else {
+            el.style.display = 'none';
+            btn.innerHTML = '<i class="fas fa-eye"></i> 查看格式';
+          }
+        }
+      });
+    });
+    document.querySelectorAll('.btn-approve, .btn-reject').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var id = btn.getAttribute('data-id');
+        var type = btn.getAttribute('data-type');
+        var action = btn.classList.contains('btn-approve') ? 'approve' : 'reject';
+        if (action === 'reject') {
+          pendingRejectId = id;
+          pendingRejectType = type;
+          document.getElementById('rejectReason').value = '';
+          document.getElementById('rejectDialogHint').textContent = type === 'news' ? '请输入驳回原因（可为空）' : '请输入评论驳回原因（可为空）';
+          document.getElementById('rejectDialog').style.display = 'flex';
+          return;
+        }
+        doAction(id, type, action, '');
+      });
+    });
+  }
+
+  var dialogEl = document.getElementById('rejectDialog');
+
+  // 原先"取消"按钮用内联 onclick 调用 closeRejectDialog()，而该函数定义在本
+  // IIFE 内部，不是全局函数，点击时抛 ReferenceError 所以毫无反应。
+  var cancelBtn = document.getElementById('cancelReject');
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', function() {
+      closeRejectDialog();
+    });
+  }
+
+  // 点击遮罩空白处或按 Esc 也能关闭。
+  if (dialogEl) {
+    dialogEl.addEventListener('click', function(e) {
+      if (e.target === dialogEl) {
+        closeRejectDialog();
+      }
+    });
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && dialogEl && dialogEl.style.display === 'flex') {
+      closeRejectDialog();
+    }
+  });
+
+  var confirmBtn = document.getElementById('confirmReject');
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', function() {
+      var reason = document.getElementById('rejectReason').value;
+      var id = pendingRejectId;
+      var type = pendingRejectType;
+      closeRejectDialog();
+      doAction(id, type, 'reject', reason);
+    });
+  }
+
+  function closeRejectDialog() {
+    document.getElementById('rejectDialog').style.display = 'none';
+    pendingRejectId = null;
+    pendingRejectType = null;
+  }
+
+  function doAction(id, type, action, reason) {
+    var body = JSON.stringify({ action: action, reason: reason });
+    fetch('/api/review/' + type + '/' + id + '/action/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      body: body
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.code === 200) {
+        var card = document.querySelector('.review-card[data-id="' + id + '"]');
+        if (card) card.remove();
+        if (type === 'news') loadNews();
+        else if (type === 'comments') loadComments();
+      } else {
+        toast(data.message || '操作失败');
+      }
+    })
+    .catch(function() {
+      toast('网络错误，请重试');
+    });
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  loadNews();
+})();
+</script>
+{% endblock %}

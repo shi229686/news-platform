@@ -1,0 +1,84 @@
+/* ============================================================
+   所有资讯 / 其余读者页（方案 B · 视觉①）组件补丁
+   ============================================================ */
+
+/* ---- chip ---- */
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
+  border-radius: 999px; padding: 3px 10px; line-height: 1.58;
+  color: var(--ink-2); background: var(--gray-bg); text-decoration: none;
+  border: 1px solid transparent; white-space: nowrap; cursor: pointer;
+}
+.chip.click:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-50); }
+.chip.on { background: var(--ink); color: #fff; }
+
+/* ---- 所有资讯 ---- */
+.rt-all { max-width: 1180px; margin: 0 auto; }
+.rt-allhead { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
+.rt-allhead h1 { font-size: 26px; font-weight: 650; letter-spacing: -.01em; }
+.rt-allsub { font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
+.rt-allright { margin-left: auto; display: flex; gap: 6px; }
+.rt-allsearch { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; }
+.rt-allsearch input[type=text] {
+  flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px;
+  font-size: 14px; outline: none; background: #fff; font-family: inherit; color: var(--ink);
+}
+.rt-allsearch input[type=text]:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-50); }
+.rt-allclear { font-size: 12px; color: var(--ink-3); text-decoration: none; white-space: nowrap; }
+.rt-allclear:hover { color: var(--brand); }
+.rt-filterrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.rt-filabel { font-size: 12px; color: var(--ink-4); width: 34px; flex: none; }
+.rt-filtermore { margin: 4px 0 12px; }
+.rt-filtermore summary { cursor: pointer; font-size: 12.5px; color: var(--ink-3); padding: 4px 0; }
+.rt-cards-all { margin-top: 16px; }
+.rt-pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 26px 0 10px; }
+.rt-page { border: 1px solid var(--line); border-radius: 999px; padding: 5px 16px; font-size: 13px; color: var(--ink-2); text-decoration: none; }
+.rt-page:hover { border-color: var(--brand); color: var(--brand); }
+.rt-pageinfo { font-size: 12px; color: var(--ink-3); }
+.rt-empty { padding: 60px 20px; text-align: center; color: var(--ink-3); }
+.rt-empty i { font-size: 36px; opacity: .4; display: block; margin-bottom: 10px; }
+.rt-empty p { margin: 4px 0; }
+
+/* ---- 通用 section 标题 ---- */
+.section-header h2 { font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+.section-header { margin-bottom: 14px; }
+
+/* ---- 认证页 ---- */
+.auth-page { padding-top: 36px; }
+.auth-card { border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 32px; }
+.auth-card h2 { font-size: 20px; font-weight: 650; color: var(--ink); margin-bottom: 24px; }
+.auth-links { font-size: 12.5px; }
+
+/* ---- 用户中心 ---- */
+.profile-section { max-width: 960px; margin: 0 auto; }
+.profile-page { max-width: 900px; }
+.profile-header-card, .profile-card { border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.profile-avatar-img { border-color: var(--brand); }
+
+/* ---- 留言广场 ---- */
+.forum-section { max-width: 900px; margin: 0 auto; }
+.forum-card { border-radius: 12px; border-color: var(--line); box-shadow: var(--shadow); background: var(--surface); padding: 16px 18px; }
+.forum-card:hover { border-color: var(--brand-100); }
+.forum-username { font-weight: 600; }
+.forum-content { font-size: 14px; line-height: 1.8; color: var(--ink-2); }
+.forum-sort-btn { border-radius: 999px; }
+.forum-sort-btn.active { background: var(--brand-50); color: var(--brand-600); border-color: var(--brand); }
+
+/* ---- 资料书架 ---- */
+.books-section { max-width: 1180px; margin: 0 auto; }
+.books-head-title h2 { font-size: 22px; font-weight: 650; }
+.book-card { border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); background: var(--surface); }
+.book-card:hover { box-shadow: var(--shadow-lg); }
+.book-cover { border-radius: 10px; }
+.books-tab, .books-cat { border-radius: 999px; }
+
+/* ---- 友情链接 ---- */
+.rt-linkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 16px; }
+.rt-linkcard {
+  display: flex; align-items: center; gap: 10px; padding: 14px 18px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+  text-decoration: none; color: var(--ink-2); font-size: 14px;
+}
+.rt-linkcard:hover { border-color: var(--brand); color: var(--brand); box-shadow: var(--shadow); }
+.rt-linkdot { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); flex: none; }
+.rt-linkcard i { margin-left: auto; font-size: 11px; color: var(--ink-4); }

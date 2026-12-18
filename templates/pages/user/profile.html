@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}个人中心 - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<section class="profile-page">
+    <div class="profile-header-card">
+        <div class="profile-avatar-section">
+            {% if user.avatar %}
+            <img src="{{ user.avatar }}" alt="{{ user.username }}" class="profile-avatar-img">
+            {% else %}
+            <div class="profile-avatar-placeholder">
+                <i class="fas fa-user"></i>
+            </div>
+            {% endif %}
+            <div class="profile-name-role">
+                <h2>{{ user.username }}</h2>
+                <span class="profile-role-badge">
+                    {% if user.is_staff %}<i class="fas fa-shield-alt"></i> 管理员{% else %}<i class="fas fa-user"></i> 普通用户{% endif %}
+                </span>
+            </div>
+        </div>
+        <div class="profile-stats-mini">
+            <div class="stat-mini-item">
+                <span class="stat-mini-num">{{ user.news_set.count }}</span>
+                <span class="stat-mini-label">投稿</span>
+            </div>
+            <div class="stat-mini-item">
+                <span class="stat-mini-num">{{ user.comments.count }}</span>
+                <span class="stat-mini-label">评论</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="profile-cards">
+        <div class="profile-card">
+            <div class="profile-card-header">
+                <i class="fas fa-id-card"></i>
+                <h3>个人资料</h3>
+            </div>
+            <form method="POST">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label>用户名（不可修改）</label>
+                    <input type="text" class="form-input" value="{{ user.username }}" readonly disabled>
+                </div>
+                <div class="form-group">
+                    <label>邮箱</label>
+                    <div class="input-with-btn">
+                        <input type="email" name="email" id="profileEmail" class="form-input" value="{{ user.email|default:'' }}">
+                        <button type="button" class="btn btn-outline btn-sm" id="changeEmailCodeBtn" onclick="sendChangeEmailCode()">获取验证码</button>
+                    </div>
+                    <input type="text" name="email_code" id="profileEmailCode" class="form-input" placeholder="如更改邮箱请输入验证码" maxlength="6" autocomplete="off" style="margin-top:8px;">
+                </div>
+                <div class="form-group">
+                    <label>头像URL</label>
+                    <input type="url" name="avatar" class="form-input" value="{{ user.avatar }}" placeholder="https://...">
+                </div>
+                <button type="submit" class="btn btn-accent btn-block">保存修改</button>
+            </form>
+        </div>
+
+        <div class="profile-card">
+            <div class="profile-card-header">
+                <i class="fas fa-lock"></i>
+                <h3>修改密码</h3>
+            </div>
+            <form method="POST" action="/api/user/change-password/">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label>原密码</label>
+                    <input type="password" name="old_password" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label>新密码</label>
+                    <input type="password" name="new_password" class="form-input" required>
+                </div>
+                <button type="submit" class="btn btn-accent btn-block">修改密码</button>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}
+{% block extra_js %}
+<script>
+var profileTimer = null;
+
+function sendChangeEmailCode() {
+    var email = document.getElementById('profileEmail').value.trim();
+    if (!email) {
+        alert('请输入新邮箱');
+        return;
+    }
+    var btn = document.getElementById('changeEmailCodeBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 发送中...';
+    fetch('/api/send-change-email-code/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({email: email})
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.code === 200) {
+            alert('验证码已发送到新邮箱');
+            var sec = 60;
+            profileTimer = setInterval(function() {
+                sec--;
+                if (sec <= 0) {
+                    clearInterval(profileTimer);
+                    btn.disabled = false;
+                    btn.textContent = '重新获取';
+                } else {
+                    btn.textContent = sec + '秒后重发';
+                }
+            }, 1000);
+        } else {
+            btn.disabled = false;
+            btn.textContent = '获取验证码';
+            alert(data.message || '发送失败');
+        }
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.textContent = '获取验证码';
+        alert('网络错误，请重试');
+    });
+}
+</script>
+{% endblock %}

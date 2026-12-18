@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#2563eb">
+    <link rel="manifest" href="{% static 'manifest.json' %}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
+    <meta name="description" content="{{ SITE_DESCRIPTION }}">
+    <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link rel="stylesheet" href="{% static 'css/ui.css' %}">
+    <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+    <link rel="stylesheet" href="{% static 'css/site.css' %}">
+    <link rel="stylesheet" href="{% static 'css/reader.css' %}">
+    <link rel="stylesheet" href="{% static 'css/pages.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header class="top-header">
+        <div class="header-left">
+            <a href="/" class="logo">{{ SITE_NAME }}</a>
+        </div>
+        <nav class="site-nav" aria-label="主导航">
+            <a href="/" class="site-nav-item {% if request.path == '/' %}active{% endif %}">首页</a>
+            <a href="/all-news/" class="site-nav-item {% if '/all-news/' in request.path %}active{% endif %}">资讯</a>
+            <a href="/books/" class="site-nav-item {% if '/books/' in request.path and '/books/manage/' not in request.path %}active{% endif %}">资料书架</a>
+            <a href="/forum/" class="site-nav-item {% if '/forum/' in request.path %}active{% endif %}">留言广场</a>
+            <a href="/links/" class="site-nav-item {% if '/links/' in request.path %}active{% endif %}">友情链接</a>
+        </nav>
+        <div class="header-center">
+            <form class="search-form" action="/all-news/" method="GET">
+                <input type="text" name="q" class="search-input" placeholder="搜索资讯..." value="{{ request.GET.q }}">
+                <button type="submit" class="search-btn" aria-label="搜索"><i class="fas fa-search"></i></button>
+            </form>
+        </div>
+        <div class="header-right">
+            <a href="/submit/" class="header-icon" title="我要投稿"><i class="fas fa-pen-nib"></i></a>
+            <a href="/user/history/" class="header-icon" title="浏览历史"><i class="fas fa-history"></i></a>
+            {% if user.is_authenticated %}
+            <a href="/user/notifications/" class="header-icon notification-bell" title="消息通知">
+                <i class="fas fa-bell"></i>
+                <span class="notification-badge" id="notificationBadge" style="display:none;">0</span>
+            </a>
+            {% endif %}
+            {% if user.is_authenticated %}
+            <div class="user-dropdown">
+                <span class="user-name"><i class="fas fa-user-circle"></i> {{ user.username }}</span>
+                <div class="dropdown-menu">
+                    <a href="/user/profile/"><i class="fas fa-id-card"></i> 个人中心</a>
+                    <a href="/user/posts/"><i class="fas fa-newspaper"></i> 我的投稿</a>
+                    <a href="/user/notifications/"><i class="fas fa-bell"></i> 消息通知</a>
+                    <a href="/user/reports/"><i class="fas fa-flag"></i> 我的举报</a>
+                    {% if user.is_staff %}
+                    <a href="/console/"><i class="fas fa-sliders-h"></i> 运营控制台</a>
+                    {% endif %}
+                    <a href="/logout/" class="text-danger"><i class="fas fa-sign-out-alt"></i> 退出登录</a>
+                </div>
+            </div>
+            {% else %}
+            {% if request.path != '/login/' and request.path != '/register/' %}
+            <a href="/login/" class="btn btn-primary btn-sm auth-cta" title="登录 / 注册">
+                <i class="fas fa-user"></i>
+                <span class="auth-cta-full">登录 / 注册</span>
+                <span class="auth-cta-short">登录</span>
+            </a>
+            {% endif %}
+            {% endif %}
+        </div>
+    </header>
+
+    <div class="layout-wrapper">
+        <!-- 主内容区 -->
+        <main class="main-content" id="mainContent">
+            {% if messages %}
+            <div class="messages">
+                {% for message in messages %}
+                <div class="message message-{{ message.tags }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- 手机底部 Tab -->
+    <nav class="mobile-tabbar" aria-label="底部导航">
+        <a href="/" class="{% if request.path == '/' %}active{% endif %}"><i class="fas fa-house"></i><span>首页</span></a>
+        <a href="/all-news/" class="{% if '/all-news/' in request.path %}active{% endif %}"><i class="fas fa-newspaper"></i><span>资讯</span></a>
+        <a href="/books/" class="{% if '/books/' in request.path and '/books/manage/' not in request.path %}active{% endif %}"><i class="fas fa-book-open"></i><span>书架</span></a>
+        <a href="/forum/" class="{% if '/forum/' in request.path %}active{% endif %}"><i class="fas fa-comments"></i><span>留言</span></a>
+        {% if user.is_authenticated %}
+        <a href="/user/profile/" class="{% if '/user/' in request.path %}active{% endif %}"><i class="fas fa-user"></i><span>我的</span></a>
+        {% else %}
+        <a href="/login/" class="{% if '/login/' in request.path or '/register/' in request.path %}active{% endif %}"><i class="fas fa-user"></i><span>我的</span></a>
+        {% endif %}
+    </nav>
+
+    <!-- 公告弹窗 -->
+    <div class="announcement-overlay" id="announcementOverlay" style="display:none;">
+        <div class="announcement-modal">
+            <div class="announcement-header">
+                <h3><i class="fas fa-bullhorn"></i> 平台公告</h3>
+                <button class="announcement-close" id="announcementClose"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="announcement-body" id="announcementBody"></div>
+            <div class="announcement-footer">
+                <span class="announcement-counter" id="announcementCounter"></span>
+                <button class="btn btn-accent btn-sm" id="announcementNext" style="display:none;">下一条 <i class="fas fa-arrow-right"></i></button>
+                <button class="btn btn-accent btn-sm" id="announcementDone" style="display:none;">知道了</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="site-footer">
+        <button type="button" class="footer-toggle" id="footerToggle" aria-expanded="false" aria-controls="footerDetails">
+            <span>&copy; {{ SITE_NAME }} · 更多信息</span>
+            <i class="fas fa-chevron-up footer-toggle-chevron"></i>
+        </button>
+        <div class="footer-details" id="footerDetails">
+            {% if announcements %}
+            <div class="footer-announcement collapsed" id="footerAnnouncement">
+                <div class="footer-announcement-header" onclick="toggleAnnouncements()">
+                    <i class="fas fa-bullhorn"></i>
+                    <span>公告</span>
+                    <i class="fas fa-chevron-up footer-announcement-arrow" id="announcementArrow"></i>
+                </div>
+                <div class="footer-announcement-list" id="announcementList" style="left:-9999px;">
+                    {% for announcement in announcements %}
+                    <a href="javascript:;" class="footer-announcement-item" onclick="showAnnouncement('{{ announcement.title|escapejs }}', '{{ announcement.content|escapejs }}')">
+                        <i class="fas fa-circle"></i>
+                        <span>{{ announcement.title }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            <div class="footer-links">
+                <span><a href="/">{{ SITE_NAME }}</a></span>
+                <span class="footer-sep">|</span>
+                <span><a href="/links/">友情链接</a></span>
+                <span class="footer-sep">|</span>
+                <span><a href="#">隐私政策</a></span>
+                <span class="footer-sep">|</span>
+                <span><a href="#">用户协议</a></span>
+            </div>
+            <div class="footer-beian" id="footerBeian">
+                {% if ICP_BEIAN %}
+                <span><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">{{ ICP_BEIAN }}</a></span>
+                <span class="footer-sep">|</span>
+                {% endif %}
+                {% if POLICE_BEIAN %}
+                <span>
+                    <a href="http://www.beian.gov.cn/" target="_blank" rel="noopener" style="display:inline-block;">
+                        <img src="{% static 'images/备案图标.png' %}" alt="" style="display:inline;height:16px;vertical-align:-3px;margin-right:4px;">{{ POLICE_BEIAN }}
+                    </a>
+                </span>
+                <span class="footer-sep">|</span>
+                {% endif %}
+                <span>&copy; 2026</span>
+            </div>
+        </div>
+    </footer>
+
+    {% csrf_token %}
+    <script src="{% static 'js/main.js' %}"></script>
+    <script src="{% static 'js/ui.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

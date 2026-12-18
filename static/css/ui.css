@@ -1,0 +1,302 @@
+/* ============================================================
+   UI 基础层：设计令牌 / 公共组件 / 可访问性 / 全局反馈
+   加载顺序：style.css（页面样式）→ ui.css（本文件，覆盖层）
+   ============================================================ */
+
+:root {
+  /* 间距（4 的倍数） */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* 字号 */
+  --text-xs: 0.72rem;
+  --text-sm: 0.8rem;
+  --text-base: 0.9rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+
+  /* 圆角 */
+  --ui-radius-sm: 6px;
+  --ui-radius: 8px;
+  --ui-radius-lg: 12px;
+  --ui-radius-pill: 20px;
+
+  /* 控件 */
+  --ui-border: 1px solid var(--border-color);
+  --ui-pad-sm: 8px;
+  --ui-pad: 10px;
+  --ui-pad-lg: 12px;
+
+  /* 层级 */
+  --z-header: 100;
+  --z-sidebar: 90;
+  --z-toast: 2000;
+  --z-modal: 1000;
+
+  /* 提升辅助文字对比度（原 #a0aec0 在浅底约 2.4:1） */
+  --text-muted: #64748b;
+}
+
+/* ---------- 可访问性 ---------- */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 公共组件（新代码优先使用） ---------- */
+.ui-input,
+.ui-select,
+.ui-textarea {
+  width: 100%;
+  padding: var(--ui-pad-sm) var(--ui-pad-lg);
+  border: var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--text-color);
+  background: var(--bg-white);
+  outline: none;
+  transition: var(--transition);
+}
+
+.ui-input:focus,
+.ui-select:focus,
+.ui-textarea:focus {
+  border-color: var(--accent-color);
+}
+
+.ui-textarea {
+  resize: vertical;
+  min-height: 96px;
+}
+
+.ui-card {
+  background: var(--card-bg);
+  border: var(--ui-border);
+  border-radius: var(--ui-radius);
+  padding: var(--space-4);
+}
+
+.ui-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 1px 8px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--bg-color);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.ui-empty {
+  text-align: center;
+  padding: var(--space-6) var(--space-4);
+  color: var(--text-muted);
+}
+
+.ui-empty i {
+  display: block;
+  font-size: 2.4rem;
+  margin-bottom: var(--space-3);
+}
+
+/* 图片加载占位：统一底色 + 淡入，减少布局跳动 */
+.ui-media {
+  background: var(--bg-color);
+  overflow: hidden;
+}
+
+.ui-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.ui-media img.is-loaded {
+  opacity: 1;
+}
+
+/* ---------- 全局 Toast ---------- */
+.ui-toast-root {
+  position: fixed;
+  top: calc(var(--header-height) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  width: min(92vw, 420px);
+}
+
+.ui-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--ui-radius);
+  background: #1f2937;
+  color: #fff;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: auto;
+}
+
+.ui-toast.is-show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.ui-toast.success { background: #2f855a; }
+.ui-toast.error { background: #c53030; }
+.ui-toast.info { background: #1f2937; }
+
+.ui-toast i {
+  margin-top: 3px;
+  font-size: 0.85rem;
+}
+
+/* 图片淡入（仅在 JS 可用时启用，避免脚本失败导致图片不可见） */
+.js-fade .news-card-image img,
+.js-fade .book-cover img,
+.js-fade .book-detail-cover img,
+.js-fade .series-cover img,
+.js-fade .ui-media img {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.js-fade .news-card-image img.is-loaded,
+.js-fade .book-cover img.is-loaded,
+.js-fade .book-detail-cover img.is-loaded,
+.js-fade .series-cover img.is-loaded,
+.js-fade .ui-media img.is-loaded {
+  opacity: 1;
+}
+
+/* ---------- 顶栏登录 / 注册合并按钮 ---------- */
+.auth-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.auth-cta-short {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .auth-cta-full {
+    display: none;
+  }
+
+  .auth-cta-short {
+    display: inline;
+  }
+}
+
+/* ---------- 页脚（手机端整块收起） ---------- */
+.footer-details {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  width: 100%;
+}
+
+.footer-beian {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  justify-content: center;
+}
+
+.footer-toggle {
+  display: none;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: none;
+  border: 0;
+  padding: 3px 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.footer-toggle:hover {
+  color: #fff;
+}
+
+.footer-toggle-chevron {
+  font-size: 0.65rem;
+  transition: transform 0.2s ease;
+}
+
+.footer-toggle[aria-expanded="true"] .footer-toggle-chevron {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 640px) {
+  .footer-toggle {
+    display: inline-flex;
+  }
+
+  .footer-details {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding-top: 4px;
+  }
+
+  .footer-details.is-open {
+    display: flex;
+  }
+
+  .footer-links {
+    margin-left: 0;
+    justify-content: center;
+  }
+
+  .footer-beian {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .footer-announcement {
+    width: 100%;
+  }
+}

@@ -1,0 +1,57 @@
+{% load static %}<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}控制台{% endblock %} · {{ SITE_NAME }}</title>
+<link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/console.css' %}">
+{% block extra_css %}{% endblock %}
+</head>
+<body>
+{% include "console/_icons.html" %}
+<div class="console">
+  <aside class="side">
+    <a class="brand" href="{% url 'console:overview' %}" style="text-decoration:none;color:inherit">
+      <span class="brand-mark">讯</span>资讯头条<span class="brand-tag">控制台</span>
+    </a>
+    <nav class="nav">
+      <a class="nav-item {% if request.resolver_match.url_name == 'overview' %}on{% endif %}" href="{% url 'console:overview' %}"><svg class="icon"><use href="#i-grid"></use></svg>概览</a>
+      <a class="nav-item {% if request.resolver_match.url_name == 'inbox' and tab != 'comments' and tab != 'reports' %}on{% endif %}" href="{% url 'console:inbox' %}"><svg class="icon"><use href="#i-inbox"></use></svg>待办{% if pending_total %}<span class="nav-count">{{ pending_total }}</span>{% endif %}</a>
+      <div class="nav-group">内容</div>
+      <a class="nav-item {% if request.resolver_match.url_name == 'news_list' or request.resolver_match.url_name == 'news_edit' or request.resolver_match.url_name == 'news_new' %}on{% endif %}" href="{% url 'console:news_list' %}"><svg class="icon"><use href="#i-doc"></use></svg>资讯</a>
+      <a class="nav-item {% if request.resolver_match.url_name == 'books' %}on{% endif %}" href="{% url 'console:books' %}"><svg class="icon"><use href="#i-book"></use></svg>书籍</a>
+      <a class="nav-item {% if request.resolver_match.url_name == 'taxonomy' %}on{% endif %}" href="{% url 'console:taxonomy' %}"><svg class="icon"><use href="#i-tag"></use></svg>分类 · 标签 · 合集</a>
+      <div class="nav-group">互动</div>
+      <a class="nav-item {% if request.resolver_match.url_name == 'inbox' and tab == 'comments' %}on{% endif %}" href="{% url 'console:inbox' %}?tab=comments"><svg class="icon"><use href="#i-chat"></use></svg>评论</a>
+      <a class="nav-item {% if request.resolver_match.url_name == 'inbox' and tab == 'reports' %}on{% endif %}" href="{% url 'console:inbox' %}?tab=reports"><svg class="icon"><use href="#i-flag"></use></svg>举报</a>
+      <a class="nav-item {% if request.resolver_match.url_name == 'users' %}on{% endif %}" href="{% url 'console:users' %}"><svg class="icon"><use href="#i-users"></use></svg>用户</a>
+      <a class="nav-item {% if request.resolver_match.url_name == 'media' %}on{% endif %}" href="{% url 'console:media' %}"><svg class="icon"><use href="#i-images"></use></svg>素材库</a>
+      <a class="nav-item {% if request.resolver_match.url_name == 'settings' %}on{% endif %}" href="{% url 'console:settings' %}"><svg class="icon"><use href="#i-gear"></use></svg>设置</a>
+    </nav>
+    <div class="side-foot">
+      <div class="side-user"><span class="avatar">{{ request.user.username|slice:":1"|upper }}</span><div><div style="font-weight:600;font-size:12.5px">{{ request.user.username }}</div><div class="muted" style="font-size:11px">{{ request.user.email|default:'' }}</div></div></div>
+      <a class="side-link" href="/">查看前台 ↗</a>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">{% block crumb %}控制台{% endblock %}</div>
+      <div class="top-search"><svg class="icon sm"><use href="#i-search"></use></svg> 搜索内容… <span class="kbd">⌘K</span></div>
+      <a class="btn primary sm" href="{% url 'console:news_new' %}"><svg class="icon sm"><use href="#i-plus"></use></svg> 新建</a>
+      <div class="top-avatar"><span class="avatar sm">{{ request.user.username|slice:":1"|upper }}</span>{{ request.user.username }}</div>
+    </header>
+    <div class="view">{% block content %}{% endblock %}</div>
+  </div>
+</div>
+<nav class="mtab" aria-label="控制台移动导航">
+  <a href="{% url 'console:overview' %}" class="{% if request.resolver_match.url_name == 'overview' %}on{% endif %}"><svg class="icon"><use href="#i-grid"></use></svg><span>概览</span></a>
+  <a href="{% url 'console:inbox' %}" class="{% if request.resolver_match.url_name == 'inbox' %}on{% endif %}"><svg class="icon"><use href="#i-inbox"></use></svg><span>待办</span></a>
+  <a href="{% url 'console:news_list' %}" class="{% if request.resolver_match.url_name == 'news_list' %}on{% endif %}"><svg class="icon"><use href="#i-doc"></use></svg><span>资讯</span></a>
+  <a href="{% url 'console:settings' %}" class="{% if request.resolver_match.url_name == 'settings' %}on{% endif %}"><svg class="icon"><use href="#i-gear"></use></svg><span>设置</span></a>
+</nav>
+<div style="display:none">{% csrf_token %}</div>
+<script src="{% static 'js/console.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

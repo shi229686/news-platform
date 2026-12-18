@@ -1,0 +1,482 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load sanitize %}
+{% block title %}{{ news.title }} - {{ SITE_NAME }}{% endblock %}
+{% block extra_css %}
+<link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
+<link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet">
+<style>
+    .article-body { max-width: 780px; margin: 0 auto; }
+    .detail-cover { max-width: 780px; margin: 0 auto; }
+    .detail-cover img { max-width: 30%; height: auto; display: block; margin: 0 auto; }
+    @media (max-width: 768px) {
+        .detail-cover img { max-width: 100%; }
+        .article-body { padding: 0 8px; }
+    }
+</style>
+{% endblock %}
+{% block content %}
+<article class="news-detail" data-news-id="{{ news.id }}">
+    <header class="detail-header">
+        <h1>{{ news.title }}</h1>
+        <div class="detail-meta">
+            <span class="detail-meta-item"><i class="far fa-user"></i> {{ news.author.username }}</span>
+            <span class="detail-meta-item"><i class="far fa-clock"></i> {{ news.created_at|date:'Y-m-d H:i' }}</span>
+            <span class="detail-meta-item"><i class="far fa-eye"></i> <span id="viewCount">{{ news.view_count }}</span> 浏览</span>
+            <span class="detail-meta-item"><i class="far fa-thumbs-up"></i> <span id="likeCount">{{ news.like_count }}</span> 点赞</span>
+            {% if category_names %}
+            <span class="detail-meta-item"><i class="fas fa-folder"></i> {{ category_names|join:' / ' }}</span>
+            {% endif %}
+            {% if news.event_year %}
+            <span class="detail-meta-item"><i class="far fa-calendar"></i> 事件时间：{{ news.event_year }}年</span>
+            {% elif news.event_period %}
+            <span class="detail-meta-item"><i class="far fa-calendar"></i> 事件时间：{{ news.event_period }}</span>
+            {% endif %}
+        </div>
+        {% if tag_list %}
+        <div class="detail-tags">
+            {% for tag in tag_list %}
+            <a href="/all-news/?tag={{ tag.id }}" class="detail-tag">{{ tag.name }}</a>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <div class="rt-fs" role="group" aria-label="正文字号"><button type="button" data-fs="15">小</button><button type="button" data-fs="18" class="on">中</button><button type="button" data-fs="21">大</button></div>
+    </header>
+
+    {% if news.cover_image %}
+    <div class="detail-cover">
+        <img src="{{ news.cover_image }}" alt="{{ news.title }}" loading="lazy">
+    </div>
+    {% endif %}
+
+    <div class="detail-content">
+        {% if news.video_url %}
+        <div class="detail-video-wrapper">
+            <video controls>
+                <source src="{{ news.video_url }}" type="video/mp4">
+                您的浏览器不支持视频播放
+            </video>
+        </div>
+        {% endif %}
+        {% if news.cover_images %}
+        <div class="detail-gallery">
+            {% for img in news.cover_images %}
+            <img src="{{ img }}" alt="图片{{ forloop.counter }}" loading="lazy">
+            {% endfor %}
+        </div>
+        {% endif %}
+        <div class="article-body">
+            {{ news.content|sanitize }}
+        </div>
+    </div>
+
+    <div class="detail-actions">
+        {% if user.is_authenticated %}
+        <button class="detail-action-btn like-btn {% if is_liked %}liked{% endif %}" id="likeBtn" data-id="{{ news.id }}">
+            <i class="{% if is_liked %}fas{% else %}far{% endif %} fa-thumbs-up"></i>
+            <span id="likeBtnText">{% if is_liked %}已点赞 ({{ news.like_count }}){% else %}点赞 ({{ news.like_count }}){% endif %}</span>
+        </button>
+        {% endif %}
+        <button class="detail-action-btn report-btn" id="reportBtn" data-auth="{% if user.is_authenticated %}1{% else %}0{% endif %}">
+            <i class="far fa-flag"></i> 举报
+        </button>
+    </div>
+
+    {% if related_news %}
+    <section class="related-news">
+        <h3><i class="fas fa-link"></i> 相关推荐</h3>
+        <div class="related-grid">
+            {% for item in related_news %}
+            <a href="/news/{{ item.id }}/" class="related-card">
+                <div class="related-card-img">
+                    {% if item.cover_image %}
+                    <img src="{{ item.cover_image }}" alt="{{ item.title }}" loading="lazy">
+                    {% else %}
+                    <div class="related-card-placeholder"><i class="fas fa-newspaper"></i></div>
+                    {% endif %}
+                </div>
+                <h4>{{ item.title }}</h4>
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="comment-section">
+        <h3><i class="far fa-comments"></i> 评论 ({{ comments|length }})</h3>
+
+        {% if user.is_authenticated %}
+        <div class="comment-form-wrapper">
+            <div class="comment-form-avatar">
+                {% if user.avatar %}
+                <img src="{{ user.avatar }}" alt="{{ user.username }}">
+                {% else %}
+                <i class="fas fa-user-circle"></i>
+                {% endif %}
+            </div>
+            <div class="comment-form-body">
+                <textarea class="comment-form-textarea" id="commentContent" placeholder="说点什么..." rows="3"></textarea>
+                <div class="comment-form-footer">
+                    <span class="comment-form-hint">文明发言，友善交流</span>
+                    <button class="btn btn-accent btn-sm" id="submitComment" data-news-id="{{ news.id }}">
+                        <i class="fas fa-paper-plane"></i> 发表评论
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="comment-login-hint">
+            <i class="fas fa-lock"></i>
+            <span><a href="/login/?next=/news/{{ news.id }}/">登录</a> 后可以发表评论</span>
+        </div>
+        {% endif %}
+
+        <div class="comment-list" id="commentList">
+            {% for comment in comments %}
+            <div class="comment-card" id="comment{{ comment.id }}">
+                <div class="comment-card-avatar">
+                    {% if comment.user.avatar %}
+                    <img src="{{ comment.user.avatar }}" alt="{{ comment.user.username }}">
+                    {% else %}
+                    <i class="fas fa-user-circle"></i>
+                    {% endif %}
+                </div>
+                <div class="comment-card-body">
+                    <div class="comment-card-header">
+                        <strong class="comment-card-name">{{ comment.user.username }}</strong>
+                        {% if comment.user.is_staff %}<span class="comment-staff-badge">管理员</span>{% endif %}
+                        <span class="comment-card-time">{{ comment.created_at|date:'Y-m-d H:i' }}</span>
+                    </div>
+                    <p class="comment-card-content">{{ comment.content }}</p>
+                    <div class="comment-card-footer">
+                        <button class="comment-action comment-like-btn" data-id="{{ comment.id }}">
+                            <i class="far fa-thumbs-up"></i> <span>{{ comment.like_count }}</span>
+                        </button>
+                        <button class="comment-action comment-reply-btn" data-id="{{ comment.id }}" data-user="{{ comment.user.username }}">
+                            <i class="far fa-comment"></i> 回复
+                        </button>
+                        {% if user.is_staff or comment.user == user %}
+                        <button class="comment-action comment-delete-btn" data-id="{{ comment.id }}" style="color: var(--danger-color);">
+                            <i class="far fa-trash-alt"></i> 删除
+                        </button>
+                        {% endif %}
+                    </div>
+                    {% if comment.replies.all %}
+                    <div class="comment-replies">
+                        {% for reply in comment.replies.all %}
+                        <div class="comment-reply-item" data-id="{{ reply.id }}">
+                            <strong>{{ reply.user.username }}</strong>
+                            {% if reply.user.is_staff %}<span class="comment-staff-badge">管理员</span>{% endif %}
+                            <span>{{ reply.content }}</span>
+                            <span class="reply-time">{{ reply.created_at|date:'m-d H:i' }}</span>
+                            {% if user.is_staff or reply.user == user %}
+                            <button class="comment-action comment-delete-btn reply-delete-btn" data-id="{{ reply.id }}" style="color:var(--danger-color);font-size:0.75rem;margin-left:8px;background:none;border:none;cursor:pointer;">
+                                <i class="far fa-trash-alt"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="comment-empty">
+                <i class="far fa-comment-dots"></i>
+                <p>暂无评论，来抢沙发吧</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+</article>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/reader.js' %}"></script>
+<script>
+(function() {
+    function getToken() {
+        var el = document.querySelector('[name=csrfmiddlewaretoken]');
+        if (el && el.value) return el.value;
+        var cookies = document.cookie.split(';');
+        for (var i = 0; i < cookies.length; i++) {
+            var c = cookies[i].trim();
+            if (c.startsWith('csrftoken=')) return c.substring('csrftoken='.length);
+        }
+        return '';
+    }
+    var csrfToken = getToken();
+    function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+    var newsId = parseInt(document.querySelector('.news-detail').getAttribute('data-news-id'), 10);
+
+    // The view was already recorded server side while rendering this page, so
+    // there is no second POST here (it used to cause duplicate counts).
+
+    var likeBtn = document.getElementById('likeBtn');
+    if (likeBtn) {
+        likeBtn.addEventListener('click', function() {
+            fetch('/api/news/' + likeBtn.getAttribute('data-id') + '/like/', {
+                method: 'POST',
+                headers: {'X-CSRFToken': csrfToken}
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.code === 200) {
+                    var liked = data.data.liked;
+                    likeBtn.classList.toggle('liked', liked);
+                    var icon = likeBtn.querySelector('i');
+                    if (icon) icon.className = liked ? 'fas fa-thumbs-up' : 'far fa-thumbs-up';
+                    document.getElementById('likeCount').textContent = data.data.like_count;
+                    document.getElementById('likeBtnText').textContent = (liked ? '已点赞' : '点赞') + ' (' + data.data.like_count + ')';
+                }
+            })
+            .catch(function(err) { console.error('点赞失败:', err); });
+        });
+    }
+
+    // 举报按钮之前只有 DOM，没有任何事件绑定，点了没有任何反应。
+    var reportBtn = document.getElementById('reportBtn');
+    if (reportBtn) {
+        reportBtn.addEventListener('click', function() {
+            if (reportBtn.getAttribute('data-auth') !== '1') {
+                window.location.href = '/login/?next=' + encodeURIComponent(window.location.pathname);
+                return;
+            }
+            var reason = prompt('请填写举报理由（例如：内容违规、重复发布）');
+            if (reason === null) {
+                return;
+            }
+            reason = reason.trim();
+            if (reason.length < 2) {
+                toast('请至少填写 2 个字的举报理由');
+                return;
+            }
+            reportBtn.disabled = true;
+            fetch('/api/reports/create/', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+                body: JSON.stringify({target_type: 'news', target_id: newsId, reason: reason})
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.code === 200) {
+                    toast((data.data && data.data.message) || '举报已提交');
+                } else {
+                    toast(data.message || data.detail || '举报失败');
+                }
+            })
+            .catch(function() { toast('网络错误，请重试'); })
+            .finally(function() { reportBtn.disabled = false; });
+        });
+    }
+
+    var submitBtn = document.getElementById('submitComment');
+    if (submitBtn) {
+        submitBtn.addEventListener('click', function() {
+            var content = document.getElementById('commentContent').value.trim();
+            if (!content) { toast('请输入评论内容'); return; }
+            var btn = this;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 提交中...';
+            fetch('/api/comments/create/', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+                body: JSON.stringify({ news_id: parseInt(submitBtn.getAttribute('data-news-id')), content: content })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-paper-plane"></i> 发表评论';
+                if (data.code === 200) {
+                    document.getElementById('commentContent').value = '';
+                    var cmt = data.data.comment || {};
+                    if (cmt.user_name) {
+                        insertCommentCard(cmt);
+                    }
+                    toast(data.data.message || '评论成功');
+                } else {
+                    toast(data.message || '评论失败');
+                }
+            })
+            .catch(function(err) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-paper-plane"></i> 发表评论';
+                toast('网络错误，请重试');
+            });
+        });
+    }
+
+    function insertCommentCard(cmt) {
+        var list = document.getElementById('commentList');
+        if (!list) return;
+        var emptyEl = list.querySelector('.comment-empty');
+        if (emptyEl) emptyEl.remove();
+        var name = escapeHtml(cmt.user_name);
+        var avatarHtml = cmt.avatar
+            ? '<img src="' + escapeHtml(cmt.avatar) + '" alt="' + name + '">'
+            : '<i class="fas fa-user-circle"></i>';
+        var badgeHtml = cmt.is_staff ? '<span class="comment-staff-badge">管理员</span>' : '';
+        var card = document.createElement('div');
+        card.className = 'comment-card';
+        card.id = 'comment' + cmt.id;
+        card.innerHTML = ''
+            + '<div class="comment-card-avatar">' + avatarHtml + '</div>'
+            + '<div class="comment-card-body">'
+            + '<div class="comment-card-header">'
+            + '<strong class="comment-card-name">' + name + '</strong>'
+            + badgeHtml
+            + '<span class="comment-card-time">' + escapeHtml(cmt.created_at) + '</span>'
+            + '</div>'
+            + '<p class="comment-card-content">' + escapeHtml(cmt.content) + '</p>'
+            + '<div class="comment-card-footer">'
+            + '<button class="comment-action comment-like-btn" data-id="' + cmt.id + '"><i class="far fa-thumbs-up"></i> <span>' + (cmt.like_count || 0) + '</span></button>'
+            + '<button class="comment-action comment-reply-btn" data-id="' + cmt.id + '" data-user="' + name + '"><i class="far fa-comment"></i> 回复</button>'
+            + '<button class="comment-action comment-delete-btn" data-id="' + cmt.id + '" style="color: var(--danger-color);"><i class="far fa-trash-alt"></i> 删除</button>'
+            + '</div></div>';
+        list.insertBefore(card, list.firstChild);
+        var h3 = document.querySelector('.comment-section h3');
+        if (h3) {
+            var m = h3.textContent.match(/\d+/);
+            var n = m ? parseInt(m[0]) + 1 : 1;
+            h3.innerHTML = '<i class="far fa-comments"></i> 评论 (' + n + ')';
+        }
+    }
+
+    var commentList = document.getElementById('commentList');
+    if (commentList) {
+        commentList.addEventListener('click', function(e) {
+            var btn = e.target.closest('.comment-like-btn');
+            if (btn) {
+                e.preventDefault();
+                var commentId = btn.getAttribute('data-id');
+                fetch('/api/like-comment/', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+                    body: JSON.stringify({ target_type: 'comment', target_id: parseInt(commentId) })
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.code === 200) {
+                        var countEl = btn.querySelector('span');
+                        if (countEl) countEl.textContent = data.data.like_count;
+                        var icon = btn.querySelector('i');
+                        if (icon) icon.className = data.data.liked ? 'fas fa-thumbs-up' : 'far fa-thumbs-up';
+                        btn.classList.toggle('liked', data.data.liked);
+                    }
+                });
+                return;
+            }
+            var replyBtn = e.target.closest('.comment-reply-btn');
+            if (replyBtn) {
+                e.preventDefault();
+                var commentId = replyBtn.getAttribute('data-id');
+                var replyUser = replyBtn.getAttribute('data-user');
+                var existingForm = document.querySelector('.reply-inline-form[data-parent="' + commentId + '"]');
+                if (existingForm) {
+                    existingForm.remove();
+                    return;
+                }
+                document.querySelectorAll('.reply-inline-form').forEach(function(f) { f.remove(); });
+                var repliesContainer = replyBtn.closest('.comment-card-body').querySelector('.comment-replies');
+                var formHtml = '<div class="reply-inline-form" data-parent="' + commentId + '" style="margin-top:8px;">'
+                    + '<textarea class="reply-inline-textarea" placeholder="回复 ' + replyUser + '..." rows="2" style="width:100%;padding:8px;border:1px solid var(--border-color);border-radius:6px;font-family:var(--font-body);font-size:14px;resize:vertical;outline:none;"></textarea>'
+                    + '<div style="display:flex;gap:8px;margin-top:6px;justify-content:flex-end;">'
+                    + '<button class="btn btn-sm btn-outline reply-cancel-btn">取消</button>'
+                    + '<button class="btn btn-sm btn-accent reply-submit-btn" data-id="' + commentId + '">回复</button>'
+                    + '</div></div>';
+                if (repliesContainer) {
+                    repliesContainer.insertAdjacentHTML('beforeend', formHtml);
+                } else {
+                    replyBtn.closest('.comment-card-body').insertAdjacentHTML('beforeend', formHtml);
+                }
+                var formEl = document.querySelector('.reply-inline-form[data-parent="' + commentId + '"]');
+                formEl.querySelector('.reply-cancel-btn').addEventListener('click', function() { formEl.remove(); });
+                formEl.querySelector('.reply-submit-btn').addEventListener('click', function() {
+                    var textarea = formEl.querySelector('textarea');
+                    var content = textarea.value.trim();
+                    if (!content) { toast('请输入回复内容'); return; }
+                    var submitBtn = formEl.querySelector('.reply-submit-btn');
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = '提交中...';
+                    fetch('/api/comments/create/', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+                        body: JSON.stringify({ news_id: newsId, content: content, parent_id: parseInt(commentId) })
+                    })
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        if (data.code === 200) {
+                            var cmt = data.data.comment || {};
+                            if (cmt.user_name) {
+                                formEl.remove();
+                                var replyHtml = '<div class="comment-reply-item" data-id="' + cmt.id + '" style="animation:forumFadeIn 0.5s ease;">'
+                                    + '<strong>' + escapeHtml(cmt.user_name) + '</strong>'
+                                    + (cmt.is_staff ? '<span class="comment-staff-badge">管理员</span> ' : '')
+                                    + '<span>' + escapeHtml(cmt.content) + '</span>'
+                                    + '<span class="reply-time" style="color:var(--text-muted);font-size:0.78rem;margin-left:6px;">刚刚</span>'
+                                    + '<button class="comment-action comment-delete-btn reply-delete-btn" data-id="' + cmt.id + '" style="color:var(--danger-color);font-size:0.75rem;margin-left:8px;background:none;border:none;cursor:pointer;"><i class="far fa-trash-alt"></i></button>'
+                                    + '</div>';
+                                if (!repliesContainer) {
+                                    repliesContainer = document.createElement('div');
+                                    repliesContainer.className = 'comment-replies';
+                                    replyBtn.closest('.comment-card-body').appendChild(repliesContainer);
+                                }
+                                repliesContainer.insertAdjacentHTML('beforeend', replyHtml);
+                            }
+                            toast(data.data.message || '回复成功');
+                        } else {
+                            toast(data.message || '回复失败');
+                            submitBtn.disabled = false;
+                            submitBtn.textContent = '回复';
+                        }
+                    })
+                    .catch(function() {
+                        toast('网络错误，请重试');
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = '回复';
+                    });
+                });
+                return;
+            }
+            var delBtn = e.target.closest('.comment-delete-btn');
+            if (delBtn) {
+                e.preventDefault();
+                var confirmMsg = delBtn.classList.contains('reply-delete-btn') ? '确定要删除这条回复吗？' : '确定要删除这条评论吗？';
+                if (!confirm(confirmMsg)) return;
+                var commentId = delBtn.getAttribute('data-id');
+                fetch('/api/comments/' + commentId + '/delete/', {
+                    method: 'POST',
+                    headers: {'X-CSRFToken': csrfToken}
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.code === 200) {
+                        var replyItem = delBtn.closest('.comment-reply-item');
+                        if (replyItem) {
+                            replyItem.remove();
+                        } else {
+                            var card = delBtn.closest('.comment-card');
+                            if (card) card.remove();
+                            if (!document.getElementById('commentList').querySelector('.comment-card')) {
+                                document.getElementById('commentList').innerHTML = '<div class="comment-empty"><i class="far fa-comment-dots"></i><p>暂无评论，来抢沙发吧</p></div>';
+                            }
+                        }
+                        var h3 = document.querySelector('.comment-section h3');
+                        if (h3) {
+                            var m = h3.textContent.match(/\d+/);
+                            if (m) h3.innerHTML = '<i class="far fa-comments"></i> 评论 (' + (parseInt(m[0]) - 1) + ')';
+                        }
+                    } else {
+                        toast(data.message || '删除失败');
+                    }
+                })
+                .catch(function() { toast('网络错误，请重试'); });
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

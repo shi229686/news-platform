@@ -1,0 +1,39 @@
+{% extends 'console/base.html' %}
+{% load static %}
+{% block title %}书籍{% endblock %}
+{% block crumb %}控制台 / <b>书籍</b>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>书籍</h1><div class="sub">资料书架 · 共 {{ total }} 本 · {{ n_pub }} 上架 / {{ n_hidden }} 下架</div></div>
+  <div class="ph-right"><a class="btn" href="/books/manage/">完整书籍管理（新增 / 编辑）</a><a class="btn primary" href="/books/manage/">＋ 新增书籍</a></div></div>
+<div class="toolbar">
+  <a class="chip click {% if status == 'all' %}on{% endif %}" href="?status=all">全部 {{ total }}</a>
+  <a class="chip click {% if status == 'published' %}on{% endif %}" href="?status=published">已上架 {{ n_pub }}</a>
+  <a class="chip click {% if status == 'hidden' %}on{% endif %}" href="?status=hidden">已下架 {{ n_hidden }}</a>
+  <form method="get" style="margin-left:auto;display:flex;gap:6px">
+    <input type="hidden" name="status" value="{{ status }}">
+    <input class="input" name="q" value="{{ q }}" placeholder="搜索书名 / 作者 / 丛书" style="width:240px">
+    <button class="btn" type="submit">搜索</button>
+  </form>
+</div>
+{% if rows %}
+<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>书籍</th><th>分类</th><th>丛书</th><th>状态</th><th>浏览</th><th>下载</th><th></th></tr></thead><tbody>
+{% for r in rows %}
+<tr>
+  <td><div style="display:flex;gap:9px;align-items:center"><span class="bookcover" style="background:{{ r.color }}">{{ r.title|slice:":1" }}</span><div><div class="title">{{ r.title }}</div><div class="sub">{{ r.author }}</div></div></div></td>
+  <td>{{ r.category }}</td><td>{{ r.series }}</td>
+  <td><button type="button" class="chip click {% if r.is_published %}ok{% else %}gray{% endif %}" data-toggle-book="{{ r.id }}">{% if r.is_published %}已上架{% else %}已下架{% endif %}</button></td>
+  <td class="num">{{ r.views }}</td><td class="num">{{ r.downloads }}</td>
+  <td style="text-align:right"><a class="link" href="/books/{{ r.id }}/" target="_blank">查看</a></td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+<div style="display:flex;gap:8px;align-items:center;margin-top:14px">
+  {% if page.has_previous %}<a class="btn sm" href="?status={{ status }}&q={{ q|urlencode }}&page={{ page.previous_page_number }}">上一页</a>{% endif %}
+  <span class="muted small">第 {{ page.number }} / {{ page.paginator.num_pages }} 页（{{ page.paginator.count }} 条）</span>
+  {% if page.has_next %}<a class="btn sm" href="?status={{ status }}&q={{ q|urlencode }}&page={{ page.next_page_number }}">下一页</a>{% endif %}
+</div>
+{% else %}
+<div class="card empty"><svg class="icon"><use href="#i-book"></use></svg><div class="big">没有找到书籍</div><div>换个关键词试试</div></div>
+{% endif %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/console_list.js' %}"></script>{% endblock %}

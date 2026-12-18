@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}首页 - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="rt-home">
+  {% if hero_slides %}
+  <div class="rt-hero-wrap" id="rtHero">
+    {% for h in hero_slides %}
+    <a class="rt-hero rt-hero-slide{% if forloop.first %} is-active{% endif %}" href="/news/{{ h.id }}/" aria-label="{{ h.title }}"{% if not forloop.first %} aria-hidden="true" tabindex="-1"{% endif %}>
+      <div class="rt-hero-art"{% if h.cover_image %} style="background-image:url('{{ h.cover_image }}')"{% endif %}></div>
+      <div class="rt-hero-text">
+        <div class="rt-kicker">{% if h.first_cat %}专题 · {{ h.first_cat }}{% else %}推荐{% endif %}</div>
+        <h1>{{ h.title }}</h1>
+        <p>{{ h.excerpt_text }}</p>
+        <div class="rt-hmeta">
+          <span class="rt-avatar">{{ h.initial }}</span>
+          <span>{{ h.author.username }}</span>
+          <span>{{ h.created_at|date:'n 月 j 日' }}</span>
+          <span>{{ h.read_minutes }} 分钟阅读</span>
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+    {% if hero_slides|length > 1 %}
+    <button type="button" class="rt-hero-arrow rt-hero-prev" aria-label="上一条">&#8249;</button>
+    <button type="button" class="rt-hero-arrow rt-hero-next" aria-label="下一条">&#8250;</button>
+    <div class="rt-hero-dots">
+      {% for h in hero_slides %}<button type="button" class="rt-hero-dot{% if forloop.first %} on{% endif %}" aria-label="第 {{ forloop.counter }} 条"></button>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="rt-cols">
+    <div>
+      <div class="rt-sec"><h2>今日推荐</h2><a class="rt-more" href="/all-news/">查看全部 →</a></div>
+      <div class="rt-cards">
+        {% for n in recommends %}
+        <a class="rt-card" href="/news/{{ n.id }}/">
+          <div class="rt-thumb"{% if n.cover_image %} style="background-image:url('{{ n.cover_image }}')"{% endif %}></div>
+          <div class="rt-card-body">
+            <div class="rt-cat">{{ n.first_cat }}</div>
+            <h3>{{ n.title }}</h3>
+            <div class="rt-ex">{{ n.excerpt_text }}</div>
+            <div class="rt-cmeta">{{ n.author.username }} · {{ n.created_at|date:'m-d' }}</div>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+
+      <div class="rt-sec">
+        <h2>最新资讯</h2>
+        <div class="rt-sort">
+          <a class="{% if sort != 'popular' %}on{% endif %}" href="?sort=latest">最新发布</a>
+          <a class="{% if sort == 'popular' %}on{% endif %}" href="?sort=popular">最热</a>
+        </div>
+      </div>
+      <div class="rt-list">
+        {% for n in latest_list %}
+        <a class="rt-item" href="/news/{{ n.id }}/">
+          <div class="rt-thumb-sm"{% if n.cover_image %} style="background-image:url('{{ n.cover_image }}')"{% endif %}></div>
+          <div>
+            <h3>{{ n.title }}</h3>
+            <p>{{ n.excerpt_text }}</p>
+            <div class="rt-imet">{{ n.first_cat }} · {{ n.created_at|date:'m-d' }} · {{ n.read_minutes }} 分钟</div>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      <div style="text-align:center;margin-top:14px"><a class="rt-btn" href="/all-news/">查看全部资讯 →</a></div>
+    </div>
+
+    <aside class="rt-side">
+      {% if banners %}
+      <div class="rt-box rt-mini-box">
+        <div class="rt-mini-carousel" id="rtMiniCarousel" aria-label="轮播图">
+          {% for b in banners %}
+          <div class="rt-mini-slide{% if forloop.first %} is-active{% endif %}"{% if b.title %} aria-label="{{ b.title }}"{% endif %}>
+            <img src="{{ b.image }}" alt="{{ b.title|default:'轮播图' }}" loading="lazy">
+            {% if b.title %}<span class="rt-mini-cap">{{ b.title }}</span>{% endif %}
+          </div>
+          {% endfor %}
+          {% if banners|length > 1 %}
+          <div class="rt-mini-dots">
+            {% for b in banners %}<button type="button" class="rt-mini-dot{% if forloop.first %} on{% endif %}" aria-label="第 {{ forloop.counter }} 张"></button>{% endfor %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+      <div class="rt-box">
+        <h3>热门榜</h3>
+        {% for n in hot_rank %}
+        <a class="rt-rank" href="/news/{{ n.id }}/"><b>{{ forloop.counter }}</b><span>{{ n.title }}</span></a>
+        {% endfor %}
+      </div>
+      <div class="rt-box">
+        <h3>资料书架</h3>
+        {% for b in featured_books %}
+        <a class="rt-book" href="/books/{{ b.id }}/">
+          {% if b.cover_image %}<img src="{{ b.cover_image }}" alt="" loading="lazy">{% endif %}
+          <span>{{ b.title }}</span>
+        </a>
+        {% endfor %}
+        <a class="rt-more" href="/books/">进入资料书架 →</a>
+      </div>
+    </aside>
+  </div>
+
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/reader.js' %}"></script>{% endblock %}

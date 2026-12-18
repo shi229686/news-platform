@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}我的评论 - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<section class="profile-section">
+    <div class="section-header">
+        <h2><i class="fas fa-comment-dots"></i> 我的评论</h2>
+    </div>
+    {% if comments %}
+    <div class="comment-list">
+        {% for comment in comments %}
+        <div class="comment-item">
+            <div class="comment-header">
+                <strong><i class="fas fa-newspaper"></i> <a href="/news/{{ comment.news.id }}/">{{ comment.news.title }}</a></strong>
+                <span class="comment-date">{{ comment.created_at|date:'Y-m-d H:i' }}</span>
+            </div>
+            <p class="comment-content">{{ comment.content }}</p>
+            <div class="comment-actions">
+                <span><i class="far fa-thumbs-up"></i> {{ comment.like_count }}</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="news-empty">
+        <i class="fas fa-inbox"></i>
+        <p>暂无评论记录</p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

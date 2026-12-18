@@ -1,0 +1,250 @@
+{% extends "admin/base_site.html" %}
+{% block extrahead %}{{ block.super }}
+<style>
+  .ml-wrap { padding: 16px 20px 40px; }
+  .ml-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .ml-title { font-size: 20px; font-weight: 600; color: #303030; margin: 0; }
+  .ml-cdn { color: #666; font-size: 12px; }
+  .ml-search { flex: 1 1 260px; max-width: 420px; }
+  .ml-search input { width: 100%; padding: 7px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+  .ml-body { display: flex; gap: 18px; align-items: flex-start; }
+  .ml-dirs { width: 200px; flex: 0 0 200px; background: #fff; border: 1px solid #e3e3e3; border-radius: 6px; padding: 8px; }
+  .ml-dirs a { display: block; padding: 7px 9px; border-radius: 4px; color: #333; text-decoration: none; font-size: 13px; word-break: break-all; }
+  .ml-dirs a:hover { background: #f1f5f9; }
+  .ml-dirs a.active { background: #e8f0fe; color: #1a56db; font-weight: 600; }
+  .ml-main { flex: 1 1 auto; min-width: 0; }
+  .ml-crumbs { font-size: 13px; color: #666; margin-bottom: 10px; word-break: break-all; }
+  .ml-crumbs a { color: #1a56db; text-decoration: none; }
+  .ml-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+  .ml-card { background: #fff; border: 1px solid #e3e3e3; border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; }
+  .ml-thumb { height: 118px; background: #f6f7f8; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .ml-thumb img { max-width: 100%; max-height: 100%; display: block; }
+  .ml-thumb .ml-ext { color: #8a8f98; font-size: 12px; letter-spacing: 1px; }
+  .ml-meta { padding: 7px 9px 4px; font-size: 12px; color: #555; }
+  .ml-name { font-size: 12px; color: #222; word-break: break-all; line-height: 1.35; max-height: 34px; overflow: hidden; }
+  .ml-size { color: #8a8f98; margin-top: 2px; }
+  .ml-actions { display: flex; gap: 6px; padding: 6px 9px 9px; }
+  .ml-btn { flex: 1; border: 1px solid #d0d7de; background: #fff; border-radius: 4px; padding: 4px 6px; font-size: 12px; cursor: pointer; color: #333; }
+  .ml-btn:hover { background: #f1f5f9; }
+  .ml-btn.primary { background: #1a56db; border-color: #1a56db; color: #fff; }
+  .ml-btn.primary:hover { background: #1749b8; }
+  .ml-empty, .ml-error { padding: 24px; background: #fff; border: 1px solid #e3e3e3; border-radius: 6px; color: #666; font-size: 14px; }
+  .ml-error { border-color: #f0c2c2; background: #fff6f6; color: #9b2c2c; }
+  .ml-toast { position: fixed; right: 24px; bottom: 24px; background: #1f2937; color: #fff; padding: 9px 14px; border-radius: 6px; font-size: 13px; opacity: 0; transition: opacity .18s; pointer-events: none; z-index: 9999; }
+  .ml-toast.show { opacity: 1; }
+  .ml-count { color: #666; font-size: 12px; margin-left: auto; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="ml-wrap">
+  <div class="ml-head">
+    <h1 class="ml-title">素材库</h1>
+    <span class="ml-cdn">CDN：{{ cdn }}</span>
+    <div class="ml-search">
+      <input id="ml-q" type="search" placeholder="按文件名搜索当前目录…" autocomplete="off">
+    </div>
+    <span class="ml-count" id="ml-count"></span>
+  </div>
+
+  {% if not has_cos %}
+  <div class="ml-error">
+    素材库还没连上对象存储：{{ cos_error }}<br>
+    在服务器 <code>*.env.cos</code> 里填好 COS_BUCKET / COS_SECRET_ID / COS_SECRET_KEY 后刷新本页。
+  </div>
+  {% else %}
+  <div class="ml-body">
+    <div class="ml-dirs" id="ml-dirs"></div>
+    <div class="ml-main">
+      <div class="ml-crumbs" id="ml-crumbs"></div>
+      <div class="ml-grid" id="ml-grid"></div>
+      <div id="ml-more-wrap" style="margin-top:14px;display:none;">
+        <button class="ml-btn" id="ml-more" style="max-width:180px;">加载更多</button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+<div class="ml-toast" id="ml-toast"></div>
+
+<script>
+(function () {
+  var state = { prefix: "", marker: "", files: [], dirs: [], query: "", next: "", loading: false };
+  var grid = document.getElementById("ml-grid");
+  var dirsBox = document.getElementById("ml-dirs");
+  var crumbs = document.getElementById("ml-crumbs");
+  var countEl = document.getElementById("ml-count");
+  var qEl = document.getElementById("ml-q");
+  var toastEl = document.getElementById("ml-toast");
+  var moreWrap = document.getElementById("ml-more-wrap");
+  var moreBtn = document.getElementById("ml-more");
+  if (!grid) { return; }
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    window.clearTimeout(toast._t);
+    toast._t = window.setTimeout(function () { toastEl.classList.remove("show"); }, 1600);
+  }
+
+  function human(bytes) {
+    if (!bytes) { return "0 B"; }
+    var units = ["B", "KB", "MB", "GB"];
+    var i = 0, n = bytes;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }
+    return (i === 0 ? n : n.toFixed(n >= 10 ? 0 : 1)) + " " + units[i];
+  }
+
+  function extOf(name) {
+    var dot = name.lastIndexOf(".");
+    return dot === -1 ? "FILE" : name.slice(dot + 1).toUpperCase();
+  }
+
+  function encodePrefix(p) {
+    return p.split("/").map(encodeURIComponent).join("/");
+  }
+
+  function loadDir(prefix, append) {
+    if (state.loading) { return; }
+    state.loading = true;
+    var url = "/admin/media-library/api/list/?prefix=" + encodeURIComponent(prefix);
+    if (append && state.marker) { url += "&marker=" + encodeURIComponent(state.marker); }
+    fetch(url, { credentials: "same-origin" })
+      .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+      .then(function (res) {
+        state.loading = false;
+        if (!res.ok || !res.body.ok) {
+          grid.innerHTML = '<div class="ml-error">' + (res.body.error || "读取失败") + "</div>";
+          return;
+        }
+        var body = res.body;
+        state.prefix = body.prefix || "";
+        state.marker = body.next || "";
+        state.next = body.next || "";
+        if (append) {
+          state.files = state.files.concat(body.files);
+        } else {
+          state.files = body.files;
+          state.dirs = body.dirs;
+        }
+        state.query = "";
+        qEl.value = "";
+        renderDirs();
+        renderCrumbs();
+        renderGrid();
+        moreWrap.style.display = state.next ? "block" : "none";
+      })
+      .catch(function (err) {
+        state.loading = false;
+        grid.innerHTML = '<div class="ml-error">请求失败：' + err + "</div>";
+      });
+  }
+
+  function renderDirs() {
+    var parts = [];
+    parts.push('<a href="#" data-prefix="" class="' + (state.prefix === "" ? "active" : "") + '">🏠 根目录</a>');
+    state.dirs.forEach(function (d) {
+      var label = d.replace(/\/$/, "").split("/").pop();
+      parts.push('<a href="#" data-prefix="' + d.replace(/"/g, "&quot;") + '">📁 ' + label + "</a>");
+    });
+    dirsBox.innerHTML = parts.join("");
+  }
+
+  function renderCrumbs() {
+    if (!state.prefix) {
+      crumbs.innerHTML = '<strong>根目录</strong>';
+      return;
+    }
+    var segs = state.prefix.split("/").filter(Boolean);
+    var acc = "";
+    var html = ['<a href="#" data-prefix="">根目录</a>'];
+    segs.forEach(function (seg) {
+      acc += seg + "/";
+      html.push('<a href="#" data-prefix="' + acc.replace(/"/g, "&quot;") + '">' + seg + "</a>");
+    });
+    crumbs.innerHTML = html.join(" / ");
+  }
+
+  function visibleFiles() {
+    if (!state.query) { return state.files; }
+    var q = state.query.toLowerCase();
+    return state.files.filter(function (f) { return f.name.toLowerCase().indexOf(q) !== -1; });
+  }
+
+  function renderGrid() {
+    var files = visibleFiles();
+    countEl.textContent = "共 " + files.length + " 个文件";
+    if (!files.length) {
+      grid.innerHTML = '<div class="ml-empty">这个目录下没有文件。</div>';
+      return;
+    }
+    var html = files.map(function (f, i) {
+      var isImage = /^(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(extOf(f.name));
+      var inner = isImage
+        ? '<img src="' + f.thumb + '" alt="" loading="lazy">'
+        : '<span class="ml-ext">' + extOf(f.name) + "</span>";
+      return '<div class="ml-card">' +
+        '<div class="ml-thumb">' + inner + "</div>" +
+        '<div class="ml-meta">' +
+        '<div class="ml-name" title="' + f.key.replace(/"/g, "&quot;") + '">' + f.name + "</div>" +
+        '<div class="ml-size">' + human(f.size) + "</div>" +
+        "</div>" +
+        '<div class="ml-actions">' +
+        '<button class="ml-btn primary" data-copy="' + f.url.replace(/"/g, "&quot;") + '">复制链接</button>' +
+        '<button class="ml-btn" data-copy-md="' + f.url.replace(/"/g, "&quot;") + '" data-name="' + f.name.replace(/"/g, "&quot;") + '">MD</button>' +
+        "</div></div>";
+    });
+    grid.innerHTML = html.join("");
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { toast("已复制"); }, function () { fallback(text); });
+    } else {
+      fallback(text);
+    }
+  }
+
+  function fallback(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); toast("已复制"); } catch (e) { toast("复制失败，请手动选择"); }
+    document.body.removeChild(ta);
+  }
+
+  document.addEventListener("click", function (event) {
+    var dirLink = event.target.closest("a[data-prefix]");
+    if (dirLink) {
+      event.preventDefault();
+      loadDir(dirLink.getAttribute("data-prefix"), false);
+      return;
+    }
+    var copyBtn = event.target.closest("button[data-copy]");
+    if (copyBtn) {
+      copyText(copyBtn.getAttribute("data-copy"));
+      return;
+    }
+    var mdBtn = event.target.closest("button[data-copy-md]");
+    if (mdBtn) {
+      copyText("![" + mdBtn.getAttribute("data-name") + "](" + mdBtn.getAttribute("data-copy-md") + ")");
+    }
+  });
+
+  if (qEl) {
+    qEl.addEventListener("input", function () {
+      state.query = qEl.value.trim();
+      renderGrid();
+    });
+  }
+  if (moreBtn) {
+    moreBtn.addEventListener("click", function () { loadDir(state.prefix, true); });
+  }
+
+  loadDir("", false);
+})();
+</script>
+{% endblock %}

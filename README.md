@@ -236,6 +236,12 @@ systemctl restart news_platform
 
 [MIT License](LICENSE) © 2026 资讯头条 Contributors
 
+## 赞赏
+
+如果这个项目对你有帮助，欢迎请作者喝一杯咖啡。
+
+<img src="shangzanma.png" alt="微信赞赏码" width="240">
+
 ## 致谢
 
 - [Django](https://www.djangoproject.com/) · [Django REST Framework](https://www.django-rest-framework.org/) · [bleach](https://bleach.readthedocs.io/) · [Pillow](https://python-pillow.org/)
